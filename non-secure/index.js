@@ -63,6 +63,11 @@ export const customAlphabet = (alphabet, defaultSize = 21) => {
   }
   const seen = new Set()
   for (let i = 0; i < alphabet.length; i++) {
+    // Ids are built per UTF-16 unit: half of an emoji is not a character.
+    const code = alphabet.charCodeAt(i)
+    if (code >= 0xd800 && code <= 0xdfff) {
+      throw new Error('Alphabet must not contain surrogate pairs (such as emoji)')
+    }
     if (seen.has(alphabet[i])) {
       throw new Error('Alphabet must contain unique characters')
     }

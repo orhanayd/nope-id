@@ -3,6 +3,7 @@
 
 'use strict'
 
+const { Buffer } = require('node:buffer')
 const { randomFillSync } = require('node:crypto')
 
 // URL-safe alphabet (optimized for compression)

@@ -10,7 +10,7 @@ A tiny, secure, URL-friendly unique string ID generator for JavaScript.
 - **Faster** - 1.4x to 3x faster than nanoid (CSPRNG, full URL-safe alphabet); wins all 5 core benchmarks ([see benchmarks](#performance))
 <!-- bench:headline:end -->
 - **Security Hardened** - Reduced timing-leak validators, modulo bias elimination, prototype pollution protection ([see security](#security))
-- **Well Tested** - 429 tests including security & entropy tests ([see testing](#testing))
+- **Well Tested** - 433 tests including security & entropy tests ([see testing](#testing))
 - **Cryptographically Secure** - Uses the platform CSPRNG (`crypto.randomFillSync()` in Node.js, `crypto.getRandomValues()` in browsers)
 - **Zero Dependencies** - No external dependencies
 - **URL-safe** - Uses `A-Za-z0-9_-` characters
@@ -111,7 +111,7 @@ const hexGen = customAlphabet('0123456789abcdef', 16)
 const id = hexGen() // "4f90d13a42f17f80"
 ```
 
-> **Alphabet rules:** 1 to 256 unique characters from Latin-1 (U+0000 to U+00FF); anything else throws. An alphabet with exactly the hex, base64url or base64 character set (in any order) takes a fully native fast path. `nope-id/non-secure` also accepts characters beyond Latin-1, such as Cyrillic.
+> **Alphabet rules:** 1 to 256 unique characters from Latin-1 (U+0000 to U+00FF); anything else throws. An alphabet with exactly the hex, base64url or base64 character set (in any order) takes a fully native fast path. `nope-id/non-secure` also accepts characters beyond Latin-1, such as Cyrillic, but throws on surrogate pairs such as emoji.
 
 #### `customRandom(alphabet, defaultSize, getRandom)`
 
@@ -987,6 +987,8 @@ Works in all modern browsers with Web Crypto API support.
 </script>
 ```
 
+**Bundlers:** Vite, Parcel and esbuild pick this build for browser targets through the `browser` export condition; Rollup needs `nodeResolve({ browser: true })`. Platform-neutral modes set no such condition and resolve to the Node.js build, so `node:crypto` stays unresolved. Add the condition yourself: `--conditions=browser` in esbuild, `resolve: { conditionNames: ['browser', 'import', 'default'] }` in Rolldown.
+
 ---
 
 ## Security
@@ -1024,7 +1026,7 @@ Please report suspected vulnerabilities privately, as described in [SECURITY.md]
 
 ## Testing
 
-nope-id has comprehensive test coverage with **429 tests** across 11 test suites, including security-specific tests.
+nope-id has comprehensive test coverage with **433 tests** across 11 test suites, including security-specific tests.
 
 ### Run Tests
 
@@ -1059,15 +1061,15 @@ npm run test:all         # npm test + all three extra gates
 | **Core** | 88 | nopeid, customAlphabet, customRandom, random, alphabets |
 | **Features** | 82 | prefixedId, sortableId, uuid, slugId, shortId, distributedId |
 | **Utils** | 56 | isValid, collisionProbability, security tests |
-| **Non-Secure** | 32 | Math.random() based version |
+| **Non-Secure** | 33 | Math.random() based version |
 | **ID Types** | 45 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
 | **Encoding** | 38 | sqids, defineId, isValidUUID, isValidULID |
 | **Secure Token** | 26 | secureToken, apiKey, defineToken |
 | **Ordered ID** | 16 | orderedId, orderedId.many, parse, asciiBytes |
-| **Parity** | 17 | ESM/CJS/browser surface + byte-identical error messages |
+| **Parity** | 20 | ESM/CJS/browser surface + byte-identical error messages |
 | **Alphabet Tiers** | 27 | customAlphabet refill tiers, customRandom chunking |
 | **Pack Manifest** | 2 | exact npm tarball file list (no stray files can ship) |
-| **Total** | **429** | All tests passing |
+| **Total** | **433** | All tests passing |
 
 ### Security Tests
 
@@ -1196,7 +1198,7 @@ A benchmark is only meaningful against more than one tool (thanks to nanoid's au
 <!-- bench:uuid-table:start -->
 | Generator | ops/sec | |
 |---|---|---|
-| `crypto.randomUUID()` (Node native, v4) | ~22.1M | C++ binding (plain v4 only) |
+| `crypto.randomUUID()` (Node native, v4) | ~22.1M | Node built-in (plain v4 only) |
 | nope-id `uuid()` (v4) | **~32.2M** | 🥇 fastest pure-JS v4 |
 | `@lukeed/uuid` `v4()` | ~6.7M | optimized pure-JS v4 |
 | `uuid` package `v4()` | ~6.1M | |
@@ -1204,7 +1206,7 @@ A benchmark is only meaningful against more than one tool (thanks to nanoid's au
 | `uuid` package `v7()` | ~545K | |
 <!-- bench:uuid-table:end -->
 
-**Honest take:** nope-id's `uuid()` pre-formats 1820 v4 UUIDs per CSPRNG refill, so each call is just a `substring()`. Result: at least on par with native `crypto.randomUUID()`, and ahead of it in current CI. The two trade places on real hardware (shared CSPRNG entropy path plus runner noise), so treat them as effectively tied for speed. If a plain v4 UUID is *all* you need and you do not want a dependency, the stdlib does the job. But if you are already using nope-id for anything else (UUIDv7, ULID, Snowflake, ObjectId, Sqids, typed IDs, nanoid-style short IDs, or just faster URL-safe IDs than nanoid), there is no reason to reach for native; `uuid()` is at least as fast, dual-module, and zero-dependency.
+**Honest take:** nope-id's `uuid()` pre-formats 1820 v4 UUIDs per CSPRNG refill, so each call is just a `substring()`. Native `crypto.randomUUID()` batches its randomness too, but joins every UUID from small hex pieces on each call, so `uuid()` is several times faster whenever the UUID is actually used. (The benchmark keeps every generated ID. A loop that throws the results away lets V8 skip building the string, which makes native look much faster than it is.) If a plain v4 UUID is *all* you need and you do not want a dependency, the stdlib does the job: millions of UUIDs per second are plenty for most apps. But if you are already using nope-id for anything else (UUIDv7, ULID, Snowflake, ObjectId, Sqids, typed IDs, nanoid-style short IDs, or just faster URL-safe IDs than nanoid), there is no reason to reach for native; `uuid()` is faster, dual-module, and zero-dependency.
 
 ### ULID (sortable) vs the `ulid` package
 
@@ -1259,7 +1261,7 @@ Read as two axes, **speed** and **security**, every other library gives somethin
 - **`sparkid`** is CSPRNG-backed, time-sortable + monotonic, and very fast in its niche; it spends 8 of its 21 chars on a Base58 timestamp prefix, leaving ~76 bits of unguessable randomness per id (close to ULID territory). If you want **maximum randomness per id**, nope-id's `nopeid()` keeps the full 126 bits at the same length. If you specifically want **sortable + monotonic** IDs, sparkid is a solid choice; nope-id's [`orderedId()`](#orderedid) has the same 21-char Base58 shape with one more random char per ID, and `ulid()`/`monotonicFactory()` produce ULID-compatible 26-char Crockford output.
 - **nanoid** matches nope-id's entropy exactly (same 64-char alphabet); nope-id is simply <!-- bench:basic-21-ratio:start -->~2.1x<!-- bench:basic-21-ratio:end --> faster at the default 21-char size.
 
-nope-id is the one row that has **all three at once**: maximum entropy per character (126 bits), a real CSPRNG, and top-tier speed. That is the whole design goal, fast without ever spending randomness to get there. (For a plain v4 UUID, native `crypto.randomUUID()` is roughly tied with nope-id's `uuid()` at 122 bits in C++; reach for the stdlib if a v4 UUID is all you need and you do not want a dependency.)
+nope-id is the one row that has **all three at once**: maximum entropy per character (126 bits), a real CSPRNG, and top-tier speed. That is the whole design goal, fast without ever spending randomness to get there. (If a plain v4 UUID with its 122 bits is all you need and you do not want a dependency, the stdlib's `crypto.randomUUID()` does the job.)
 
 ### Extra Features Performance
 

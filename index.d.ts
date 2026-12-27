@@ -51,7 +51,7 @@ export function random(bytes: number): Uint8Array
 /**
  * Create a custom ID generator with specific alphabet
  * @param alphabet - Custom alphabet: 1-256 unique Latin-1 characters (U+0000-U+00FF).
- *   The non-secure build (`nope-id/non-secure`) also accepts characters beyond Latin-1.
+ *   The non-secure build (`nope-id/non-secure`) also accepts characters beyond Latin-1, except surrogate pairs (such as emoji).
  * @param defaultSize - Default ID size (default: 21)
  * @returns Function that generates IDs
  * @throws Error if alphabet is not a string, is empty, is longer than 256 characters,

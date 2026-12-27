@@ -93,7 +93,7 @@ const L = {
         nopeV7: ratio => `**~${ratio}x the \`uuid\` package's v7**`,
         // Dynamic, ratio-driven (see uuid-table renderer)
         cryptoFastest:  '🥇 fastest for plain v4',
-        cryptoCBinding: 'C++ binding (plain v4 only)',
+        cryptoBuiltIn:  'Node built-in (plain v4 only)',
         nopeFastestJs:  '🥇 fastest pure-JS v4',
         nopeBeatsLukeed: ratio => `~${ratio}x faster than \`@lukeed/uuid\`, ahead of \`uuid\``,
         nopeOnPar:      'on par with `@lukeed/uuid`, ahead of `uuid`',
@@ -158,7 +158,7 @@ const L = {
         lukeed: 'optimize saf-JS v4',
         nopeV7: ratio => `**\`uuid\` paketinin v7\'sinin ~${ratio}x'i**`,
         cryptoFastest:  '🥇 düz v4 için en hızlı',
-        cryptoCBinding: 'C++ binding (yalnız düz v4)',
+        cryptoBuiltIn:  'Node yerleşik (yalnız düz v4)',
         nopeFastestJs:  '🥇 en hızlı saf-JS v4',
         nopeBeatsLukeed: ratio => `\`@lukeed/uuid\`\'den ~${ratio}x daha hızlı, \`uuid\` paketinden önde`,
         nopeOnPar:      '`@lukeed/uuid` ile aynı seviyede, `uuid` paketinden önde',
@@ -223,7 +223,7 @@ const L = {
         lukeed: 'оптимизированный pure-JS v4',
         nopeV7: ratio => `**~${ratio}x от v7 пакета \`uuid\`**`,
         cryptoFastest:  '🥇 самый быстрый для обычного v4',
-        cryptoCBinding: 'C++ binding (только обычный v4)',
+        cryptoBuiltIn:  'встроен в Node (только обычный v4)',
         nopeFastestJs:  '🥇 самый быстрый pure-JS v4',
         nopeBeatsLukeed: ratio => `~${ratio}x быстрее \`@lukeed/uuid\`, быстрее пакета \`uuid\``,
         nopeOnPar:      'на уровне `@lukeed/uuid`, быстрее пакета `uuid`',
@@ -344,8 +344,8 @@ const refresh = (filePath, loc, markers) => {
     const nativeOpsStr = nopeBeatsNative ? fmtOps(nativeOps) : `**${fmtOps(nativeOps)}**`
     const nopeOpsStr   = nopeBeatsNative ? `**${fmtOps(nopeOps)}**` : fmtOps(nopeOps)
 
-    // Crypto row: medal when fastest, else note that it is a C++ binding.
-    const cryptoNote = nopeBeatsNative ? n.cryptoCBinding : n.cryptoFastest
+    // Crypto row: medal when fastest, else note that it is the Node built-in.
+    const cryptoNote = nopeBeatsNative ? n.cryptoBuiltIn : n.cryptoFastest
 
     // Nope row: medal if it leads native; else describe ratio vs @lukeed/uuid.
     // Threshold ~1.2x picks "Nx faster"; tighter band ~0.83–1.2x reads as "on par".

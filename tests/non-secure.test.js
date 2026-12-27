@@ -85,6 +85,20 @@ describe('non-secure customAlphabet()', () => {
     for (let i = 0; i < 20; i++) assert.match(gen(), /^[a-h]{16}$/)
   })
 
+  test('alphabets with surrogate pairs (emoji) throw, other non-Latin-1 ones work', () => {
+    // Ids are built per UTF-16 unit, so an emoji would come out as broken halves.
+    const surrogates = /^Alphabet must not contain surrogate pairs/
+    for (const alphabet of ['😀abc', 'abc😀', '😀😃😄😁', 'ab\ud83d', 'ab\ude00']) {
+      assert.throws(() => customAlphabet(alphabet, 10), surrogates)
+    }
+    // U+D7FF and U+E000 are the characters right outside the surrogate range.
+    for (const alphabet of ['абвг', '☀☁☂', '\ud7ff\ue000']) {
+      const id = customAlphabet(alphabet, 40)()
+      assert.equal(id.length, 40)
+      assert.ok([...id].every(c => alphabet.includes(c)), `${id} is not made of ${alphabet}`)
+    }
+  })
+
   test('non-string alphabets throw (a number would yield NUL characters)', () => {
     for (const alphabet of [12345, ['a', 'b'], { length: 3 }]) {
       assert.throws(() => customAlphabet(alphabet), /Alphabet must be a string/)

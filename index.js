@@ -1,6 +1,7 @@
 // nope-id - Secure, fast, and collision-resistant unique ID generator
 // A better nanoid alternative with extra features
 
+import { Buffer } from 'node:buffer'
 import { randomFillSync } from 'node:crypto'
 
 // URL-safe alphabet (optimized for compression)

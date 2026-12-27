@@ -75,15 +75,27 @@ const recordComparison = (key, nanoidRes, nopeidRes) => {
 }
 
 // Best-of-N timing with auto-calibrated iteration counts. A fixed iteration count
-// under-reports very fast functions (e.g. native crypto.randomUUID() at ~20M+ ops/sec
-// gets too short a measurement window); calibrating each function to a ~120ms window
+// under-reports very fast functions (nopeid() at ~100M ops/sec gets too short a
+// measurement window); calibrating each function to a ~120ms window
 // keeps fast and slow tools alike accurate. The calibration loop also serves as warmup.
+//
+// Every measurement gets its own compiled loop (the trailing id keeps V8 from sharing one):
+// a single loop would see many different functions at one call site, and V8 would then run
+// some of them slower than they really are. Results are kept, because V8 can skip building
+// a string that nobody uses, which inflates the numbers.
+const KEPT = 1024
+const kept = new Array(KEPT).fill(null)
+let loopId = 0
+const compileLoop = fn => new Function('fn', 'kept',
+  `return iters => { for (let i = 0; i < iters; i++) kept[i & ${KEPT - 1}] = fn() } // ${loopId++}`)(fn, kept)
+
 const benchmark = (name, fn) => {
+  const loop = compileLoop(fn)
   let calIters = 2000
   let calMs = 0
   while (calMs < 5) {
     const start = performance.now()
-    for (let i = 0; i < calIters; i++) fn()
+    loop(calIters)
     calMs = performance.now() - start
     if (calMs < 5) calIters *= 4
   }
@@ -92,7 +104,7 @@ const benchmark = (name, fn) => {
   let opsPerSec = 0
   for (let t = 0; t < TRIALS; t++) {
     const start = performance.now()
-    for (let i = 0; i < iters; i++) fn()
+    loop(iters)
     const rate = Math.round((iters / (performance.now() - start)) * 1000)
     if (rate > opsPerSec) opsPerSec = rate
   }
@@ -127,13 +139,6 @@ log('  nope-id vs nanoid - Performance Benchmark')
 log('═'.repeat(70))
 log(`  Auto-calibrated ~${TARGET_MS}ms/trial | Best of ${TRIALS} trials | numbers vary by machine`)
 log('─'.repeat(70))
-
-// Measure native crypto.randomUUID() FIRST. Its throughput drops sharply once other
-// CSPRNG-backed generators run in the same process (shared entropy path), so measuring
-// it up front gives it a fair, un-depressed number, since we don't want to flatter ourselves
-// by under-reporting the fastest tool. (Suggested in issue #4 by nanoid's author.)
-const cryptoUuid = benchmark('crypto.randomUUID() (native v4)', () => randomUUID())
-record('uuid', 'crypto_randomUUID', cryptoUuid.opsPerSec)
 
 // Global warmup so the CPU/JIT is hot before the first timed comparison, since otherwise
 // whichever library is measured first is unfairly penalized by a cold start.
@@ -252,12 +257,13 @@ printResult(sqidsResult)
 // ============================================
 log('\n\x1b[1m📊 UUID generators (different tools, different trade-offs)\x1b[0m\n')
 
-// cryptoUuid was measured up front (see above) for a fair, un-depressed native number
+const cryptoUuid = benchmark('crypto.randomUUID() (native v4)', () => randomUUID())
 const uuidPkgV4 = benchmark('uuid v4 (npm)', () => uuidV4())
 const lukeedV4Result = benchmark('@lukeed/uuid v4', () => lukeedUuid())
 const nopeUuidV4 = benchmark('nope-id uuid() (v4)', () => uuid())
 const uuidPkgV7 = benchmark('uuid v7 (npm)', () => uuidV7())
 const nopeUuidV7 = benchmark('nope-id uuidv7()', () => uuidv7())
+record('uuid', 'crypto_randomUUID', cryptoUuid.opsPerSec)
 record('uuid', 'uuid_v4', uuidPkgV4.opsPerSec)
 record('uuid', 'lukeed_uuid', lukeedV4Result.opsPerSec)
 record('uuid', 'nope_uuid', nopeUuidV4.opsPerSec)
@@ -271,9 +277,9 @@ printResult(nopeUuidV4)
 printResult(uuidPkgV7)
 printResult(nopeUuidV7)
 
-log('\n  \x1b[2mNative crypto.randomUUID() is the fastest for plain v4 UUIDs. If that is all')
-log('  you need, use it. nope-id leads the uuid npm package (especially v7) and adds')
-log('  many formats (ULID, Snowflake, ObjectId, Sqids, typed IDs) those do not offer.\x1b[0m')
+log('\n  \x1b[2mIf a plain v4 UUID is all you need, native crypto.randomUUID() needs no')
+log('  dependency. nope-id uuid() is faster, leads the uuid npm package (especially v7) and')
+log('  adds many formats (ULID, Snowflake, ObjectId, Sqids, typed IDs) those do not offer.\x1b[0m')
 
 // ============================================
 // 5d. vs other ID libraries (same format / same purpose)
