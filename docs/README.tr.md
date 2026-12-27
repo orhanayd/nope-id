@@ -7,7 +7,7 @@ JavaScript için minik, güvenli, URL-dostu benzersiz string ID üreteci.
 **Daha hızlı, daha güvenli ve ekstra özelliklerle gelen bir nanoid alternatifi!**
 
 <!-- bench:headline:start -->
-- **Daha Hızlı** - nanoid'den 1.4x ila 3x daha hızlı (CSPRNG, tam URL-safe alfabe); 5 temel benchmark'ın hepsini kazanıyor ([benchmark'lara bak](#performans))
+- **Daha Hızlı** - nanoid'den 1.5x ila 3.2x daha hızlı (CSPRNG, tam URL-safe alfabe); 5 temel benchmark'ın hepsini kazanıyor ([benchmark'lara bak](#performans))
 <!-- bench:headline:end -->
 - **Güvenlik Sertleştirilmiş** - Azaltılmış zamanlama sızıntı doğrulayıcıları, modulo bias eliminasyonu, prototype pollution koruması ([güvenlik](#güvenlik))
 - **İyi Test Edilmiş** - Güvenlik ve entropi testleri dahil 441 test ([test etme](#test-etme))
@@ -1159,11 +1159,11 @@ npm run benchmark
 <!-- bench:comparison-table:start -->
 | Test | nanoid 6.0.2 | nope-id | Kazanan |
 |------|--------|---------|--------|
-| Temel (21 karakter) | ~36.3M op/sn | **~73.1M op/sn** | **nope-id ~2x** |
-| Küçük (10 karakter) | ~50M op/sn | **~71.3M op/sn** | **nope-id ~1.4x** |
-| Büyük (64 karakter) | ~15.4M op/sn | **~43.8M op/sn** | **nope-id ~2.8x** |
-| Özel Alfabe | ~44.4M op/sn | **~83.8M op/sn** | **nope-id ~1.9x** |
-| Toplu (100 ID) | ~332K op/sn | **~837K op/sn** | **nope-id ~2.5x** |
+| Temel (21 karakter) | ~32.7M op/sn | **~71.1M op/sn** | **nope-id ~2.2x** |
+| Küçük (10 karakter) | ~42.7M op/sn | **~64.9M op/sn** | **nope-id ~1.5x** |
+| Büyük (64 karakter) | ~13.9M op/sn | **~45M op/sn** | **nope-id ~3.2x** |
+| Özel Alfabe | ~39.1M op/sn | **~73.6M op/sn** | **nope-id ~1.9x** |
+| Toplu (100 ID) | ~288K op/sn | **~757K op/sn** | **nope-id ~2.6x** |
 <!-- bench:comparison-table:end -->
 
 **Sonuç: nope-id, URL-safe ID'lerde nanoid'e karşı 5/5 kazanıyor**, ve üzerine birçok ekstra özellik ve güvenlik sertleştirmesi sunuyor.
@@ -1197,12 +1197,12 @@ Bir benchmark yalnızca birden fazla araca karşı anlamlıdır (nanoid yazarın
 <!-- bench:uuid-table:start -->
 | Üretici | op/sn | |
 |---|---|---|
-| `crypto.randomUUID()` (Node native, v4) | ~10.7M | Node yerleşik (yalnız düz v4) |
-| nope-id `uuid()` (v4) | **~43.8M** | 🥇 en hızlı saf-JS v4 |
-| `@lukeed/uuid` `v4()` | ~8.7M | optimize saf-JS v4 |
-| `uuid` package `v4()` | ~8.4M | |
-| nope-id `uuidv7()` | ~14M | **`uuid` paketinin v7'sinin ~11x'i** |
-| `uuid` package `v7()` | ~1.2M | |
+| `crypto.randomUUID()` (Node native, v4) | ~9.2M | Node yerleşik (yalnız düz v4) |
+| nope-id `uuid()` (v4) | **~39.7M** | 🥇 en hızlı saf-JS v4 |
+| `@lukeed/uuid` `v4()` | ~8.5M | optimize saf-JS v4 |
+| `uuid` package `v4()` | ~6.9M | |
+| nope-id `uuidv7()` | ~15.1M | **`uuid` paketinin v7'sinin ~21x'i** |
+| `uuid` package `v7()` | ~717K | |
 <!-- bench:uuid-table:end -->
 
 **Dürüst yaklaşım:** nope-id'in `uuid()`'i her CSPRNG yenilemesinde 1820 v4 UUID'i önceden formatlıyor, böylece her çağrı sadece bir `substring()`. Native `crypto.randomUUID()` de rastgeleliğini toplu alıyor, ama her çağrıda UUID'i küçük hex parçalarından birleştiriyor; bu yüzden UUID gerçekten kullanıldığında `uuid()` birkaç kat daha hızlı. (Benchmark üretilen her ID'yi saklar. Sonuçları atan bir döngüde V8 string'i oluşturmayı atlayabilir ve native olduğundan çok daha hızlı görünür.) Eğer tek ihtiyacınız düz bir v4 UUID ise ve bağımlılık istemiyorsanız stdlib işinizi görür: saniyede milyonlarca UUID çoğu uygulamaya yeter. Ama nope-id'i zaten başka bir şey için kullanıyorsanız (UUIDv7, ULID, Snowflake, ObjectId, Sqids, typed ID'ler, nanoid tarzı kısa ID'ler ya da sadece nanoid'den hızlı URL-safe ID'ler), native'e başvurmaya gerek yok; `uuid()` daha hızlı, dual-module ve zero-dependency.
@@ -1216,10 +1216,10 @@ nope-id spec-uyumlu bir `ulid()` plus izole bir `monotonicFactory()` sunar. `uli
 <!-- bench:ulid-table:start -->
 | Üretici | op/sn |
 |---|---|
-| nope-id `ulid()` | **~13.7M** |
-| `ulid` package | ~77K |
-| nope-id `monotonicFactory()` | **~18.4M** |
-| `ulid` package (monotonic) | ~3.5M |
+| nope-id `ulid()` | **~14.9M** |
+| `ulid` package | ~52K |
+| nope-id `monotonicFactory()` | **~17.5M** |
+| `ulid` package (monotonic) | ~2.8M |
 <!-- bench:ulid-table:end -->
 
 nope-id, düz `ulid()` için çok daha hızlıdır çünkü rastgele kısmı havuzlanmış, önceden encode edilmiş bir string'den gelir (tek bir CSPRNG dolumu 3072 ID'ye yeter), oysa `ulid` paketi karakter başına randomness alır. Her ikisinden de timestamp'i `decodeTime()` ile çözün. (`ulid` paketi de zero-dependency'dir.)
@@ -1231,8 +1231,8 @@ nope-id, düz `ulid()` için çok daha hızlıdır çünkü rastgele kısmı hav
 <!-- bench:sortable-table:start -->
 | Üretici | op/sn |
 |---|---|
-| nope-id `sortableId()` (22-char Crockford) | **~16.4M** |
-| `sparkid` (21-char Base58) | ~12.4M |
+| nope-id `sortableId()` (22-char Crockford) | **~16.5M** |
+| `sparkid` (21-char Base58) | ~12.2M |
 <!-- bench:sortable-table:end -->
 
 ### Hız vs entropi: her kütüphane nerede duruyor
@@ -1242,13 +1242,13 @@ Bir id üreteci için iki şey önemlidir: **hız** ve **entropi**, her id'nin t
 <!-- bench:speed-vs-entropy-table:start -->
 | Üretici | op/sn | entropi / id | rastgelelik kaynağı |
 |---|---|---|---|
-| **nope-id `nopeid()`** | **~73.1M** | **~126 bit (64-karakter URL-safe)** | **CSPRNG** |
-| `uid/secure` | ~9.2M | ~84 bit (16-karakter hex) | CSPRNG |
-| nanoid | ~36.3M | ~126 bit (64-karakter URL-safe) | CSPRNG |
-| `sparkid` | ~12.4M | ~76 bit rastgele (Base58, zaman-sıralı) | CSPRNG |
-| `rndm` | ~3.5M | ~125 bit, ama öngörülebilir | `Math.random` (güvenli değil) |
-| `secure-random-string` | ~900K | ~126 bit (base64, URL-safe değil) | CSPRNG |
-| cuid2 `createId()` | ~8.4K | 24-karakter, hash-türevli | CSPRNG + SHA-3 |
+| **nope-id `nopeid()`** | **~71.1M** | **~126 bit (64-karakter URL-safe)** | **CSPRNG** |
+| `uid/secure` | ~7.9M | ~84 bit (16-karakter hex) | CSPRNG |
+| nanoid | ~32.7M | ~126 bit (64-karakter URL-safe) | CSPRNG |
+| `sparkid` | ~12.2M | ~76 bit rastgele (Base58, zaman-sıralı) | CSPRNG |
+| `rndm` | ~3.4M | ~125 bit, ama öngörülebilir | `Math.random` (güvenli değil) |
+| `secure-random-string` | ~607K | ~126 bit (base64, URL-safe değil) | CSPRNG |
+| cuid2 `createId()` | ~7.6K | 24-karakter, hash-türevli | CSPRNG + SHA-3 |
 <!-- bench:speed-vs-entropy-table:end -->
 
 İki eksen olarak okuyun, **hız** ve **güvenlik**, diğer her kütüphane bunlardan birinde bir şey verir:
@@ -1258,7 +1258,7 @@ Bir id üreteci için iki şey önemlidir: **hız** ve **entropi**, her id'nin t
 - **`secure-random-string`** nope-id'in entropi'sine eşittir ama kabaca 80x daha yavaştır ve base64 (URL-safe değil) yayar.
 - **cuid2** sertleştirilmiş, sharding-güvenli, hash-bazlı bir model için bilerek hız harcar.
 - **`sparkid`** CSPRNG-tabanlı, zaman-sıralı, monotonik ve kendi alanında oldukça hızlı; 21 karakterin 8'ini Base58 zaman önekine harcıyor ve id başına ~76 bit tahmin edilemez rastgelelik bırakıyor (ULID seviyesi). **Id başına maksimum rastgelelik** istiyorsanız nope-id'in `nopeid()`'i aynı uzunlukta tam 126 biti korur. Özellikle **sortable + monotonik** ID istiyorsanız sparkid sağlam bir seçimdir; nope-id'in [`orderedId()`](#orderedid)'si aynı 21 karakterlik Base58 yapısında ve ID başına bir rastgele karakter daha taşır, `ulid()`/`monotonicFactory()` ise ULID uyumlu 26 karakterlik Crockford çıktı üretir.
-- **nanoid** nope-id'in entropi'sine tam olarak eşittir (aynı 64-karakter alfabe); nope-id sadece varsayılan 21-karakter boyutta <!-- bench:basic-21-ratio:start -->~2x<!-- bench:basic-21-ratio:end --> daha hızlıdır.
+- **nanoid** nope-id'in entropi'sine tam olarak eşittir (aynı 64-karakter alfabe); nope-id sadece varsayılan 21-karakter boyutta <!-- bench:basic-21-ratio:start -->~2.2x<!-- bench:basic-21-ratio:end --> daha hızlıdır.
 
 nope-id **üçünü birden** sağlayan tek satırdır: karakter başına maksimum entropi (126 bit), gerçek bir CSPRNG ve en üst düzey hız. Tüm tasarım amacı budur, randomness'tan asla harcamadan hızlı olmak. (Tek ihtiyacınız 122 bitlik düz bir v4 UUID ise ve bağımlılık istemiyorsanız stdlib'deki `crypto.randomUUID()` işinizi görür.)
 
@@ -1269,18 +1269,18 @@ Bu özellikler nope-id'e özeldir (nanoid'de yoktur):
 <!-- bench:extras-table:start -->
 | Özellik | Performans |
 |---------|-------------|
-| `sortableId()` | ~16.4M op/sn |
-| `prefixedId()` | ~55.6M op/sn |
-| `uuid()` | ~42.8M op/sn |
-| `slugId()` | ~30.1M op/sn |
-| `shortId()` | ~37.2M op/sn |
-| `isValid()` | ~18.9M op/sn |
-| `uuidv7()` | ~14M op/sn |
-| `ulid()` | ~14.3M op/sn |
-| `monotonicFactory()` | ~19.2M op/sn |
+| `sortableId()` | ~16.5M op/sn |
+| `prefixedId()` | ~54M op/sn |
+| `uuid()` | ~38.8M op/sn |
+| `slugId()` | ~25M op/sn |
+| `shortId()` | ~31.3M op/sn |
+| `isValid()` | ~22.3M op/sn |
+| `uuidv7()` | ~15M op/sn |
+| `ulid()` | ~14.8M op/sn |
+| `monotonicFactory()` | ~17.7M op/sn |
 | `snowflake` (factory) | ~4.1M op/sn |
-| `objectId()` | ~18M op/sn |
-| `sqids.encode()` | ~16.4M op/sn |
+| `objectId()` | ~16.9M op/sn |
+| `sqids.encode()` | ~14.3M op/sn |
 <!-- bench:extras-table:end -->
 
 ---

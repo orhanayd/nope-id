@@ -7,7 +7,7 @@ A tiny, secure, URL-friendly unique string ID generator for JavaScript.
 **A faster, more secure alternative to nanoid with extra features!**
 
 <!-- bench:headline:start -->
-- **Faster** - 1.4x to 3x faster than nanoid (CSPRNG, full URL-safe alphabet); wins all 5 core benchmarks ([see benchmarks](#performance))
+- **Faster** - 1.5x to 3.2x faster than nanoid (CSPRNG, full URL-safe alphabet); wins all 5 core benchmarks ([see benchmarks](#performance))
 <!-- bench:headline:end -->
 - **Security Hardened** - Reduced timing-leak validators, modulo bias elimination, prototype pollution protection ([see security](#security))
 - **Well Tested** - 441 tests including security & entropy tests ([see testing](#testing))
@@ -1160,11 +1160,11 @@ npm run benchmark
 <!-- bench:comparison-table:start -->
 | Test | nanoid 6.0.2 | nope-id | Winner |
 |------|--------|---------|--------|
-| Basic (21 chars) | ~36.3M ops/sec | **~73.1M ops/sec** | **nope-id ~2x** |
-| Small (10 chars) | ~50M ops/sec | **~71.3M ops/sec** | **nope-id ~1.4x** |
-| Large (64 chars) | ~15.4M ops/sec | **~43.8M ops/sec** | **nope-id ~2.8x** |
-| Custom Alphabet | ~44.4M ops/sec | **~83.8M ops/sec** | **nope-id ~1.9x** |
-| Batch (100 IDs) | ~332K ops/sec | **~837K ops/sec** | **nope-id ~2.5x** |
+| Basic (21 chars) | ~32.7M ops/sec | **~71.1M ops/sec** | **nope-id ~2.2x** |
+| Small (10 chars) | ~42.7M ops/sec | **~64.9M ops/sec** | **nope-id ~1.5x** |
+| Large (64 chars) | ~13.9M ops/sec | **~45M ops/sec** | **nope-id ~3.2x** |
+| Custom Alphabet | ~39.1M ops/sec | **~73.6M ops/sec** | **nope-id ~1.9x** |
+| Batch (100 IDs) | ~288K ops/sec | **~757K ops/sec** | **nope-id ~2.6x** |
 <!-- bench:comparison-table:end -->
 
 **Result: nope-id wins 5/5 against nanoid** for URL-safe IDs, while providing many extra features and security hardening.
@@ -1198,12 +1198,12 @@ A benchmark is only meaningful against more than one tool (thanks to nanoid's au
 <!-- bench:uuid-table:start -->
 | Generator | ops/sec | |
 |---|---|---|
-| `crypto.randomUUID()` (Node native, v4) | ~10.7M | Node built-in (plain v4 only) |
-| nope-id `uuid()` (v4) | **~43.8M** | 🥇 fastest pure-JS v4 |
-| `@lukeed/uuid` `v4()` | ~8.7M | optimized pure-JS v4 |
-| `uuid` package `v4()` | ~8.4M | |
-| nope-id `uuidv7()` | ~14M | **~11x the `uuid` package's v7** |
-| `uuid` package `v7()` | ~1.2M | |
+| `crypto.randomUUID()` (Node native, v4) | ~9.2M | Node built-in (plain v4 only) |
+| nope-id `uuid()` (v4) | **~39.7M** | 🥇 fastest pure-JS v4 |
+| `@lukeed/uuid` `v4()` | ~8.5M | optimized pure-JS v4 |
+| `uuid` package `v4()` | ~6.9M | |
+| nope-id `uuidv7()` | ~15.1M | **~21x the `uuid` package's v7** |
+| `uuid` package `v7()` | ~717K | |
 <!-- bench:uuid-table:end -->
 
 **Honest take:** nope-id's `uuid()` pre-formats 1820 v4 UUIDs per CSPRNG refill, so each call is just a `substring()`. Native `crypto.randomUUID()` batches its randomness too, but joins every UUID from small hex pieces on each call, so `uuid()` is several times faster whenever the UUID is actually used. (The benchmark keeps every generated ID. A loop that throws the results away lets V8 skip building the string, which makes native look much faster than it is.) If a plain v4 UUID is *all* you need and you do not want a dependency, the stdlib does the job: millions of UUIDs per second are plenty for most apps. But if you are already using nope-id for anything else (UUIDv7, ULID, Snowflake, ObjectId, Sqids, typed IDs, nanoid-style short IDs, or just faster URL-safe IDs than nanoid), there is no reason to reach for native; `uuid()` is faster, dual-module, and zero-dependency.
@@ -1217,10 +1217,10 @@ nope-id ships a spec-compliant `ulid()` plus an isolated `monotonicFactory()`. S
 <!-- bench:ulid-table:start -->
 | Generator | ops/sec |
 |---|---|
-| nope-id `ulid()` | **~13.7M** |
-| `ulid` package | ~77K |
-| nope-id `monotonicFactory()` | **~18.4M** |
-| `ulid` package (monotonic) | ~3.5M |
+| nope-id `ulid()` | **~14.9M** |
+| `ulid` package | ~52K |
+| nope-id `monotonicFactory()` | **~17.5M** |
+| `ulid` package (monotonic) | ~2.8M |
 <!-- bench:ulid-table:end -->
 
 nope-id is far faster for plain `ulid()` because its random part comes from a pooled, pre-encoded string (one CSPRNG fill covers 3072 IDs), whereas the `ulid` package fetches randomness per character. Decode the timestamp from either with `decodeTime()`. (The `ulid` package is also zero-dependency.)
@@ -1232,8 +1232,8 @@ Both are CSPRNG-backed, time-sortable + monotonic generators with similar intern
 <!-- bench:sortable-table:start -->
 | Generator | ops/sec |
 |---|---|
-| nope-id `sortableId()` (22-char Crockford) | **~16.4M** |
-| `sparkid` (21-char Base58) | ~12.4M |
+| nope-id `sortableId()` (22-char Crockford) | **~16.5M** |
+| `sparkid` (21-char Base58) | ~12.2M |
 <!-- bench:sortable-table:end -->
 
 ### Speed vs entropy: where each library lands
@@ -1243,13 +1243,13 @@ Two things matter for an id generator: **speed** and **entropy**, the amount of 
 <!-- bench:speed-vs-entropy-table:start -->
 | Generator | ops/sec | entropy / id | randomness source |
 |---|---|---|---|
-| **nope-id `nopeid()`** | **~73.1M** | **~126 bits (64-char URL-safe)** | **CSPRNG** |
-| `uid/secure` | ~9.2M | ~84 bits (16-char hex) | CSPRNG |
-| nanoid | ~36.3M | ~126 bits (64-char URL-safe) | CSPRNG |
-| `sparkid` | ~12.4M | ~76 bits random (Base58, time-sortable) | CSPRNG |
-| `rndm` | ~3.5M | ~125 bits, but predictable | `Math.random` (not secure) |
-| `secure-random-string` | ~900K | ~126 bits (base64, not URL-safe) | CSPRNG |
-| cuid2 `createId()` | ~8.4K | 24-char, hash-derived | CSPRNG + SHA-3 |
+| **nope-id `nopeid()`** | **~71.1M** | **~126 bits (64-char URL-safe)** | **CSPRNG** |
+| `uid/secure` | ~7.9M | ~84 bits (16-char hex) | CSPRNG |
+| nanoid | ~32.7M | ~126 bits (64-char URL-safe) | CSPRNG |
+| `sparkid` | ~12.2M | ~76 bits random (Base58, time-sortable) | CSPRNG |
+| `rndm` | ~3.4M | ~125 bits, but predictable | `Math.random` (not secure) |
+| `secure-random-string` | ~607K | ~126 bits (base64, not URL-safe) | CSPRNG |
+| cuid2 `createId()` | ~7.6K | 24-char, hash-derived | CSPRNG + SHA-3 |
 <!-- bench:speed-vs-entropy-table:end -->
 
 Read as two axes, **speed** and **security**, every other library gives something up on one of them:
@@ -1259,7 +1259,7 @@ Read as two axes, **speed** and **security**, every other library gives somethin
 - **`secure-random-string`** matches nope-id's entropy but is roughly 80x slower and emits base64 (not URL-safe).
 - **cuid2** spends speed on purpose for a hardened, sharding-safe, hash-based model.
 - **`sparkid`** is CSPRNG-backed, time-sortable + monotonic, and very fast in its niche; it spends 8 of its 21 chars on a Base58 timestamp prefix, leaving ~76 bits of unguessable randomness per id (close to ULID territory). If you want **maximum randomness per id**, nope-id's `nopeid()` keeps the full 126 bits at the same length. If you specifically want **sortable + monotonic** IDs, sparkid is a solid choice; nope-id's [`orderedId()`](#orderedid) has the same 21-char Base58 shape with one more random char per ID, and `ulid()`/`monotonicFactory()` produce ULID-compatible 26-char Crockford output.
-- **nanoid** matches nope-id's entropy exactly (same 64-char alphabet); nope-id is simply <!-- bench:basic-21-ratio:start -->~2x<!-- bench:basic-21-ratio:end --> faster at the default 21-char size.
+- **nanoid** matches nope-id's entropy exactly (same 64-char alphabet); nope-id is simply <!-- bench:basic-21-ratio:start -->~2.2x<!-- bench:basic-21-ratio:end --> faster at the default 21-char size.
 
 nope-id is the one row that has **all three at once**: maximum entropy per character (126 bits), a real CSPRNG, and top-tier speed. That is the whole design goal, fast without ever spending randomness to get there. (If a plain v4 UUID with its 122 bits is all you need and you do not want a dependency, the stdlib's `crypto.randomUUID()` does the job.)
 
@@ -1270,18 +1270,18 @@ These features are exclusive to nope-id (nanoid doesn't have them):
 <!-- bench:extras-table:start -->
 | Feature | Performance |
 |---------|-------------|
-| `sortableId()` | ~16.4M ops/sec |
-| `prefixedId()` | ~55.6M ops/sec |
-| `uuid()` | ~42.8M ops/sec |
-| `slugId()` | ~30.1M ops/sec |
-| `shortId()` | ~37.2M ops/sec |
-| `isValid()` | ~18.9M ops/sec |
-| `uuidv7()` | ~14M ops/sec |
-| `ulid()` | ~14.3M ops/sec |
-| `monotonicFactory()` | ~19.2M ops/sec |
+| `sortableId()` | ~16.5M ops/sec |
+| `prefixedId()` | ~54M ops/sec |
+| `uuid()` | ~38.8M ops/sec |
+| `slugId()` | ~25M ops/sec |
+| `shortId()` | ~31.3M ops/sec |
+| `isValid()` | ~22.3M ops/sec |
+| `uuidv7()` | ~15M ops/sec |
+| `ulid()` | ~14.8M ops/sec |
+| `monotonicFactory()` | ~17.7M ops/sec |
 | `snowflake` (factory) | ~4.1M ops/sec |
-| `objectId()` | ~18M ops/sec |
-| `sqids.encode()` | ~16.4M ops/sec |
+| `objectId()` | ~16.9M ops/sec |
+| `sqids.encode()` | ~14.3M ops/sec |
 <!-- bench:extras-table:end -->
 
 ---
