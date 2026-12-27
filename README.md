@@ -14,7 +14,7 @@ A tiny, secure, URL-friendly unique string ID generator for JavaScript.
 **A faster, more secure alternative to nanoid with extra features!**
 
 <!-- bench:headline:start -->
-- **Faster** - 1.5x to 3.2x faster than nanoid (CSPRNG, full URL-safe alphabet); wins all 5 core benchmarks ([see benchmarks](#performance))
+- **Faster** - 1.5x to 3.1x faster than nanoid (CSPRNG, full URL-safe alphabet); wins all 5 core benchmarks ([see benchmarks](#performance))
 <!-- bench:headline:end -->
 - **Security Hardened** - Reduced timing-leak validators, modulo bias elimination, prototype pollution protection ([see security](docs/README.md#security))
 - **Well Tested** - 497 tests including security & entropy tests ([see testing](docs/README.md#testing))
@@ -145,11 +145,11 @@ _Last refreshed: 2026-12-27, Node v26.x, ubuntu-latest (GitHub Actions)._
 <!-- bench:comparison-table:start -->
 | Test | nanoid 6.0.2 | nope-id | Winner |
 |------|--------|---------|--------|
-| Basic (21 chars) | ~26.8M ops/sec | **~58.4M ops/sec** | **nope-id ~2.2x** |
-| Small (10 chars) | ~35.2M ops/sec | **~53.4M ops/sec** | **nope-id ~1.5x** |
-| Large (64 chars) | ~11.7M ops/sec | **~37.5M ops/sec** | **nope-id ~3.2x** |
-| Custom Alphabet | ~32.9M ops/sec | **~61.4M ops/sec** | **nope-id ~1.9x** |
-| Batch (100 IDs) | ~242K ops/sec | **~651K ops/sec** | **nope-id ~2.7x** |
+| Basic (21 chars) | ~37M ops/sec | **~80.8M ops/sec** | **nope-id ~2.2x** |
+| Small (10 chars) | ~50.3M ops/sec | **~78.3M ops/sec** | **nope-id ~1.6x** |
+| Large (64 chars) | ~15.7M ops/sec | **~49.2M ops/sec** | **nope-id ~3.1x** |
+| Custom Alphabet | ~45.3M ops/sec | **~84.9M ops/sec** | **nope-id ~1.9x** |
+| Batch (100 IDs) | ~336K ops/sec | **~862K ops/sec** | **nope-id ~2.6x** |
 <!-- bench:comparison-table:end -->
 
 - [Full benchmark tables and methodology](docs/README.md#performance)
