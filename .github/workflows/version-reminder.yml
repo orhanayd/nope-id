@@ -23,7 +23,7 @@ jobs:
       issues: write
     steps:
       - name: Comment version status
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const marker = '<!-- version-reminder -->';
@@ -62,7 +62,7 @@ jobs:
                 'This PR bumps the version `' + baseVersion + '` -> `' + headVersion + '`.',
                 'On merge to `main` it will be published to npm, tagged `v' + headVersion + '`, and a GitHub Release will be created.',
                 '',
-                '> Optional: add a `## Release Notes` section to this PR description to set custom release notes (otherwise notes are generated from PR titles).',
+                '> Optional: add a `## Release Notes` section to this PR description to set custom release notes (otherwise the CHANGELOG.txt section of that version is used).',
                 '',
                 `See [Versioning & Releases](${docsUrl}).`,
               ].join('\n');

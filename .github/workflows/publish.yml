@@ -5,6 +5,8 @@ name: nope-id npm publish
 on:
   push:
     branches: [main]
+  # Manual start from the Actions tab, for a push that started no run. Only main is published.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,6 +22,7 @@ jobs:
   # that holds the npm publish permission.
   test:
     name: Test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

@@ -45,7 +45,11 @@ The body of the GitHub Release is the first of these that exists:
 5. Merge `main` back into `dev`.
 
 If the publish run fails, fix the cause and re-run it from the Actions tab: a step that already
-succeeded (npm publish, GitHub Release) is skipped.
+succeeded (npm publish, GitHub Release) is skipped. If the merge started no run at all, start
+**nope-id npm publish** by hand from the Actions tab on `main`.
+
+Prerelease versions (`1.5.0-beta.1`) are not supported by this workflow: npm refuses to publish them
+without a `--tag`.
 
 Don't publish a version by hand: a version without provenance after one that has it looks like a
 package takeover to package managers that check publish trust (pnpm's `no-downgrade` policy refuses
