@@ -303,6 +303,13 @@ describe('snowflakeFactory() / snowflake()', () => {
     assert.ok(Math.abs(parts.timestamp.getTime() - before) < 2000)
   })
 
+  test('a burst waits for the clock instead of running ahead of it', () => {
+    const next = snowflakeFactory({ nodeId: 1 })
+    let last
+    for (let i = 0; i < 40000; i++) last = next() // about ten times the ids one ms can hold
+    assert.ok(decodeSnowflake(last).timestamp.getTime() <= Date.now(), 'timestamp is ahead of the clock')
+  })
+
   test('default snowflake() returns a string', () => {
     assert.type(snowflake(), 'string')
     assert.notEqual(snowflake(), snowflake())

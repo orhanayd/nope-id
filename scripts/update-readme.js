@@ -296,16 +296,14 @@ const refresh = (filePath, loc, markers) => {
     ? (name, body, opts) => { if (markers.includes(name)) replaceAll(name, body, opts) }
     : replaceAll
 
-  // === Headline range (e.g. "5x to 8x") ===
-  // Build "Nx to Mx" from the spread of comparison ratios. Honesty policy
-  // (docs/README.md "Benchmarks policy"): never clamp or round a bound UP;
-  // a sub-1.75x floor is shown with one decimal ("~1.6x"), not inflated to
-  // "2x". The wins count is computed from the data, so "wins all 5" can never
-  // outlive a row that nanoid actually wins.
+  // === Headline range (e.g. "1.5x to 3.6x") ===
+  // Build "Nx to Mx" from the spread of comparison ratios. Never round a bound UP:
+  // both are cut to one decimal (3.68 -> "3.6x"). The wins count is computed from
+  // the data, so "wins all 5" can never outlive a row that nanoid actually wins.
   const ratios = Object.values(bench.comparison).map(c => c.ratio)
   const minR = Math.min(...ratios)
   const maxR = Math.max(...ratios)
-  const fmtBound = r => r >= 1.75 ? String(Math.round(r)) : (Math.floor(r * 10) / 10).toFixed(1)
+  const fmtBound = r => String(Math.floor(r * 10 + 1e-9) / 10)
   const lo = fmtBound(minR)
   const hi = fmtBound(Math.max(minR, maxR))
   const wins = ratios.filter(r => r > 1).length

@@ -35,7 +35,8 @@ The body of the GitHub Release is the first of these that exists:
 
 1. On `dev`, bump the version and add its `vX.Y.Z - summary` section to `CHANGELOG.txt`. Commit and push.
 2. Open the PR `dev` → `main`. The **Update README benchmarks** run tests the branch, then commits
-   refreshed numbers back to it. Wait for it to finish before merging.
+   refreshed numbers back to it. Wait for it to finish before merging. Runs for the bot's commit
+   stay "waiting for approval": leave them, approving only repeats the benchmark.
 3. Merge the PR. No commit message may contain a CI-skip directive: a squash merge copies every
    commit message of the PR into the commit on `main`, where the directive keeps `publish.yml`
    from running.

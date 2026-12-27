@@ -6,7 +6,9 @@
 // ESM module exactly and (b) a compact behavioral contract holds on the same
 // hot paths the ESM suites cover in depth.
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { test, describe, runTests, assert } from './test-utils.js'
 import * as esm from '../index.js'
 import * as esmNonSecure from '../non-secure/index.js'
@@ -146,6 +148,8 @@ describe('error-message parity across the three secure builds', () => {
       m => m.sqidsFactory({ alphabet: 12345 }),
       m => m.sqidsFactory({ alphabet: '' }),
       m => m.sqidsFactory({ minLength: 256 }),
+      m => m.sqidsFactory().encode([-1]),
+      m => m.sqidsFactory().encode([2 ** 53]),
       m => m.orderedId.parse('short'),
       m => m.orderedId.parse('0'.repeat(21)),
       m => m.generateMany(2000000),
@@ -183,6 +187,54 @@ describe('Node builds without a global Buffer', () => {
 
   test('index.cjs', () => {
     assert.equal(run('commonjs', "console.log(check(require('./index.cjs')))"), LENGTHS)
+  })
+})
+
+describe('random source that fails on the first calls (Node builds)', () => {
+  const problems = build => JSON.parse(execFileSync(process.execPath,
+    [fileURLToPath(new URL('./random-failure.js', import.meta.url)), build], { encoding: 'utf8' }))
+
+  test('index.js throws while it fails and recovers cleanly', () => {
+    assert.deepEqual(problems('index.js'), [])
+  })
+
+  test('index.cjs throws while it fails and recovers cleanly', () => {
+    assert.deepEqual(problems('index.cjs'), [])
+  })
+})
+
+describe('snowflake with a rewound or frozen clock', () => {
+  // In a child process with a timeout: a generator that waits for the clock never returns.
+  const script = build => `
+    const ns = await import('./${build}'), m = ns.snowflakeFactory ? ns : ns.default
+    const real = Date.now, fixed = real()
+    for (const [name, clock] of [['rewound', () => real() - 3600000], ['frozen', () => fixed]]) {
+      Date.now = real
+      const next = m.snowflakeFactory({ nodeId: 5 }), ids = [next()]
+      Date.now = clock
+      for (let i = 0; i < 20000; i++) ids.push(next())
+      const increasing = ids.every((id, i) => i === 0 || BigInt(id) > BigInt(ids[i - 1]))
+      const sameNode = ids.every(id => m.decodeSnowflake(id).nodeId === 5)
+      console.log(name, increasing, sameNode)
+    }`
+  for (const build of ['index.js', 'index.cjs', 'index.browser.js']) {
+    test(`${build}: 20000 ids stay unique and increasing without blocking`, () => {
+      const out = execFileSync(process.execPath, ['--input-type=module', '-e', script(build)],
+        { cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'pipe'] })
+      assert.equal(out, 'rewound true true\nfrozen true true\n')
+    })
+  }
+})
+
+describe('tree-shaking', () => {
+  test('module-level calls are marked pure, so unused exports can be dropped', () => {
+    // A bundler keeps an unmarked top-level call (or a property assignment on an export)
+    // even when nothing uses the result, which drags other features into every bundle.
+    const impure = /^(?:(?:export )?(?:const|let) \w+ = (?!\/\* @__PURE__ \*\/)(?:new )?[\w.]+\(|\w+\.\w+ = )/
+    for (const file of ['index.js', 'index.browser.js', 'non-secure/index.js']) {
+      const lines = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').split('\n')
+      assert.deepEqual(lines.filter(line => impure.test(line)), [], `${file} has unmarked module-level calls`)
+    }
   })
 })
 
@@ -234,5 +286,4 @@ export default runTests
 
 // Auto-run when executed directly (e.g. `node tests/parity.test.js`): print summary +
 // exit non-zero on failure. No-op when imported by tests/index.js (that file is argv[1]).
-import { fileURLToPath } from 'node:url'
 if (process.argv[1] === fileURLToPath(import.meta.url)) runTests()

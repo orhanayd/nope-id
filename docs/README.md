@@ -10,7 +10,7 @@ A tiny, secure, URL-friendly unique string ID generator for JavaScript.
 - **Faster** - 1.4x to 3x faster than nanoid (CSPRNG, full URL-safe alphabet); wins all 5 core benchmarks ([see benchmarks](#performance))
 <!-- bench:headline:end -->
 - **Security Hardened** - Reduced timing-leak validators, modulo bias elimination, prototype pollution protection ([see security](#security))
-- **Well Tested** - 433 tests including security & entropy tests ([see testing](#testing))
+- **Well Tested** - 441 tests including security & entropy tests ([see testing](#testing))
 - **Cryptographically Secure** - Uses the platform CSPRNG (`crypto.randomFillSync()` in Node.js, `crypto.getRandomValues()` in browsers)
 - **Zero Dependencies** - No external dependencies
 - **URL-safe** - Uses `A-Za-z0-9_-` characters
@@ -1026,7 +1026,7 @@ Please report suspected vulnerabilities privately, as described in [SECURITY.md]
 
 ## Testing
 
-nope-id has comprehensive test coverage with **433 tests** across 11 test suites, including security-specific tests.
+nope-id has comprehensive test coverage with **441 tests** across 11 test suites, including security-specific tests.
 
 ### Run Tests
 
@@ -1062,14 +1062,14 @@ npm run test:all         # npm test + all three extra gates
 | **Features** | 82 | prefixedId, sortableId, uuid, slugId, shortId, distributedId |
 | **Utils** | 56 | isValid, collisionProbability, security tests |
 | **Non-Secure** | 33 | Math.random() based version |
-| **ID Types** | 45 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
-| **Encoding** | 38 | sqids, defineId, isValidUUID, isValidULID |
+| **ID Types** | 46 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
+| **Encoding** | 39 | sqids, defineId, isValidUUID, isValidULID |
 | **Secure Token** | 26 | secureToken, apiKey, defineToken |
 | **Ordered ID** | 16 | orderedId, orderedId.many, parse, asciiBytes |
-| **Parity** | 20 | ESM/CJS/browser surface + byte-identical error messages |
+| **Parity** | 26 | ESM/CJS/browser surface + byte-identical error messages |
 | **Alphabet Tiers** | 27 | customAlphabet refill tiers, customRandom chunking |
 | **Pack Manifest** | 2 | exact npm tarball file list (no stray files can ship) |
-| **Total** | **433** | All tests passing |
+| **Total** | **441** | All tests passing |
 
 ### Security Tests
 

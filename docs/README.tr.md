@@ -10,7 +10,7 @@ JavaScript için minik, güvenli, URL-dostu benzersiz string ID üreteci.
 - **Daha Hızlı** - nanoid'den 1.4x ila 3x daha hızlı (CSPRNG, tam URL-safe alfabe); 5 temel benchmark'ın hepsini kazanıyor ([benchmark'lara bak](#performans))
 <!-- bench:headline:end -->
 - **Güvenlik Sertleştirilmiş** - Azaltılmış zamanlama sızıntı doğrulayıcıları, modulo bias eliminasyonu, prototype pollution koruması ([güvenlik](#güvenlik))
-- **İyi Test Edilmiş** - Güvenlik ve entropi testleri dahil 433 test ([test etme](#test-etme))
+- **İyi Test Edilmiş** - Güvenlik ve entropi testleri dahil 441 test ([test etme](#test-etme))
 - **Kriptografik Olarak Güvenli** - Platformun CSPRNG'sini kullanır (Node.js'te `crypto.randomFillSync()`, tarayıcıda `crypto.getRandomValues()`)
 - **Sıfır Bağımlılık** - Dış bağımlılık yok
 - **URL-safe** - `A-Za-z0-9_-` karakterlerini kullanır
@@ -1026,7 +1026,7 @@ nope-id güvenliği öncelikli olarak tasarlanmıştır. Temel kriptografik rand
 
 ## Test Etme
 
-nope-id, güvenlik-spesifik testler dahil **433 test** ile 11 test suite'inde kapsamlı test kapsamına sahiptir.
+nope-id, güvenlik-spesifik testler dahil **441 test** ile 11 test suite'inde kapsamlı test kapsamına sahiptir.
 
 ### Testleri Çalıştırma
 
@@ -1062,14 +1062,14 @@ npm run test:all         # npm test + üç ek kontrolün hepsi
 | **Features** | 82 | prefixedId, sortableId, uuid, slugId, shortId, distributedId |
 | **Utils** | 56 | isValid, collisionProbability, güvenlik testleri |
 | **Non-Secure** | 33 | Math.random() bazlı versiyon |
-| **ID Types** | 45 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
-| **Encoding** | 38 | sqids, defineId, isValidUUID, isValidULID |
+| **ID Types** | 46 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
+| **Encoding** | 39 | sqids, defineId, isValidUUID, isValidULID |
 | **Secure Token** | 26 | secureToken, apiKey, defineToken |
 | **Ordered ID** | 16 | orderedId, orderedId.many, parse, asciiBytes |
-| **Parity** | 20 | ESM/CJS/browser yüzeyi + bayt-özdeş hata mesajları |
+| **Parity** | 26 | ESM/CJS/browser yüzeyi + bayt-özdeş hata mesajları |
 | **Alphabet Tiers** | 27 | customAlphabet refill tier'ları, customRandom chunk'lama |
 | **Pack Manifest** | 2 | npm tarball dosya listesi (başıboş dosya paketlenemez) |
-| **Toplam** | **433** | Hepsi geçiyor |
+| **Toplam** | **441** | Hepsi geçiyor |
 
 ### Güvenlik Testleri
 

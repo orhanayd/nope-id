@@ -6,6 +6,7 @@
 // Run with: npm run test:browser
 
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { describe, test, assert, runTests } from './test-utils.js'
 import {
   nopeid,
@@ -181,6 +182,14 @@ describe('Browser bundle: features', () => {
 
   test('isValid accepts a generated id', () => {
     assert.ok(isValid(nopeid()))
+  })
+})
+
+describe('Browser bundle: random source that fails on the first calls', () => {
+  test('throws while it fails and recovers cleanly (late getRandomValues polyfill)', () => {
+    const script = fileURLToPath(new URL('./random-failure.js', import.meta.url))
+    const problems = JSON.parse(execFileSync(process.execPath, [script, 'index.browser.js'], { encoding: 'utf8' }))
+    assert.deepEqual(problems, [])
   })
 })
 

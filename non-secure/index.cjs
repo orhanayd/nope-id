@@ -311,7 +311,7 @@ const generateMany = (count, size = 21) => {
 }
 
 // Bounded cache (32) of membership tables for custom isValid alphabets; null = non-Latin-1.
-const VALID_TABLE_CACHE = new Map()
+const VALID_TABLE_CACHE = /* @__PURE__ */ new Map()
 const validTableFor = alphabet => {
   let table = VALID_TABLE_CACHE.get(alphabet)
   if (table === undefined) {
@@ -348,10 +348,10 @@ const isValid = (id, alphabet = urlAlphabet) => {
 // Pre-cached generators, exported directly (the closure carries the default size)
 
 // Slug-friendly ID (lowercase + numbers only), default size 12.
-const slugId = customAlphabet(alphabets.lowercase + alphabets.numbers, 12)
+const slugId = /* @__PURE__ */ (() => customAlphabet(alphabets.lowercase + alphabets.numbers, 12))()
 
 // Short ID without similar-looking characters, default size 8.
-const shortId = customAlphabet(alphabets.nolookalikes, 8)
+const shortId = /* @__PURE__ */ (() => customAlphabet(alphabets.nolookalikes, 8))()
 
 // Crockford char code (either case) -> digit value, -1 if invalid (see index.js).
 const CROCKFORD_DIGITS = /* @__PURE__ */ (() => {

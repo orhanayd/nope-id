@@ -14,7 +14,7 @@ const URL_VALID_TABLE = /* @__PURE__ */ (() => {
 
 // Pre-built alphabets for different use cases
 // Object.freeze prevents modification and prototype pollution attacks
-export const alphabets = Object.freeze(Object.create(null, {
+export const alphabets = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null, {
   alphanumeric: { value: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', enumerable: true },
   lowercase: { value: 'abcdefghijklmnopqrstuvwxyz', enumerable: true },
   uppercase: { value: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', enumerable: true },
@@ -50,7 +50,7 @@ const HEX_LO = /* @__PURE__ */ Uint8Array.from(byteToHex, s => s.charCodeAt(1))
 // Max pool size is 65536 (crypto.getRandomValues limit)
 const POOL_SIZE_MULTIPLIER = 128
 const MAX_POOL_SIZE = 65536
-let pool = new Uint8Array(0)
+let pool = /* @__PURE__ */ new Uint8Array(0)
 let poolOffset = 0
 
 // Fill buffer in chunks if larger than MAX_POOL_SIZE
@@ -65,8 +65,11 @@ const fillBuffer = buffer => {
 // Callers pass bytes <= MAX_POOL_SIZE (larger requests take oneShotRandom).
 const fillPool = bytes => {
   if (pool.length < bytes) {
-    pool = new Uint8Array(Math.min(bytes * POOL_SIZE_MULTIPLIER, MAX_POOL_SIZE))
-    fillBuffer(pool)
+    // Publish the pool only after the fill: if the random source throws (a polyfill that
+    // is not loaded yet), an unfilled pool must never be served as randomness.
+    const fresh = new Uint8Array(Math.min(bytes * POOL_SIZE_MULTIPLIER, MAX_POOL_SIZE))
+    fillBuffer(fresh)
+    pool = fresh
     poolOffset = 0
   } else if (poolOffset + bytes > pool.length) {
     fillBuffer(pool)
@@ -101,7 +104,8 @@ const HAS_NATIVE_HEX = typeof Uint8Array.prototype.toHex === 'function'
 const B64_OPTS = { alphabet: 'base64url', omitPadding: true }
 const B64_STD_OPTS = { alphabet: 'base64', omitPadding: true }
 const ID_POOL_RAW_BYTES = 49152 // divisible by 3 → no padding group, 65536 chars
-let idPool, idPoolOffset, idPoolView, idPoolCodes16, idPoolStr
+// Offsets start at the pool end, so calls ask for a refill until one has succeeded.
+let idPool, idPoolView, idPoolCodes16, idPoolStr = '', idPoolOffset = MAX_POOL_SIZE
 
 const fillIdPool = () => {
   if (HAS_NATIVE_B64) {
@@ -114,7 +118,7 @@ const fillIdPool = () => {
   if (!idPool) {
     idPool = new Uint8Array(MAX_POOL_SIZE)
     idPoolView = new Uint16Array(idPool.buffer, idPool.byteOffset, MAX_POOL_SIZE >> 1)
-    // 64 KiB u16 table: two random bytes → two alphabet codes per step,
+    // 128 KiB u16 table: two random bytes → two alphabet codes per step,
     // endian-agnostic (each output byte derives from its own input byte).
     idPoolCodes16 = new Uint16Array(0x10000)
     for (let i = 0; i < 0x10000; i++) {
@@ -131,7 +135,7 @@ const fillIdPool = () => {
 }
 
 // Shared zero-length result for non-positive random() requests (avoids pool corruption)
-const EMPTY = new Uint8Array(0)
+const EMPTY = /* @__PURE__ */ new Uint8Array(0)
 
 // Internal zero-alloc view INTO the shared pool; only for translate-and-discard callers.
 const randomView = bytes => {
@@ -503,7 +507,7 @@ export const nopeid = (size = 21) => {
     for (let i = 0; i < size; i++) raw[i] = URL_ALPHABET_CODES[raw[i] & 63]
     return ID_DECODER.decode(raw)
   }
-  if (!idPool || idPoolOffset + size > MAX_POOL_SIZE) fillIdPool()
+  if (idPoolOffset + size > MAX_POOL_SIZE) fillIdPool()
   // Substring of the cached idPoolStr, much faster than re-decoding bytes per call.
   const start = idPoolOffset
   idPoolOffset += size
@@ -572,8 +576,8 @@ export const sortableId = (size = 22) => {
     }
   } else {
     // Manual loop instead of Array.from(arr, fn) so we don't rely on V8 hoisting.
+    const bytes = randomView(RANDOM_LENGTH) // may throw: draw before any state changes
     lastTime = now
-    const bytes = randomView(RANDOM_LENGTH)
     lastRandom = new Array(RANDOM_LENGTH)
     for (let i = 0; i < RANDOM_LENGTH; i++) lastRandom[i] = bytes[i] & 31
     rebuildSortRnd()
@@ -627,7 +631,6 @@ export const generateMany = (count, size = 21) => {
     for (let i = 0; i < count; i++) ids[i] = nopeid(size)
     return ids
   }
-  if (!idPool) fillIdPool()
   let str = idPoolStr
   let offset = idPoolOffset
   for (let i = 0; i < count; i++) {
@@ -645,7 +648,7 @@ export const generateMany = (count, size = 21) => {
 }
 
 // Bounded cache (32) of 256-entry isValid tables; null = non-Latin-1 (Set fallback).
-const VALID_TABLE_CACHE = new Map()
+const VALID_TABLE_CACHE = /* @__PURE__ */ new Map()
 const validTableFor = alphabet => {
   let table = VALID_TABLE_CACHE.get(alphabet)
   if (table === undefined) {
@@ -689,7 +692,7 @@ export const isValid = (id, alphabet = urlAlphabet) => {
 
 // Calculate collision probability using birthday paradox
 // Uses BigInt for large values to prevent integer overflow
-const MAX_SAFE_BIGINT = /* @__PURE__ */ BigInt(Number.MAX_SAFE_INTEGER)
+const MAX_SAFE_BIGINT = 9007199254740991n
 export const collisionProbability = (idLength, alphabetSize = 64) => {
   if (idLength <= 0 || alphabetSize <= 0) {
     throw new Error('Length and alphabet size must be positive')
@@ -725,9 +728,9 @@ const UUID_POOL_BYTES = UUID_POOL_COUNT * 36
 
 // Byte → packed hex char codes; lazy, shared by uuid()/uuidv7() refills (see index.js).
 let HEX16_LE = null
-let uuidPool, uuidPoolView, uuidPoolStr, uuidPoolOffset, uuidRawScratch
+let uuidPool, uuidPoolView, uuidRawScratch, uuidPoolStr = '', uuidPoolOffset = UUID_POOL_BYTES
 export const uuid = () => {
-  if (!uuidPool || uuidPoolOffset >= UUID_POOL_BYTES) {
+  if (uuidPoolOffset >= UUID_POOL_BYTES) {
     if (!uuidPool) {
       uuidPool = new Uint8Array(UUID_POOL_BYTES)
       uuidPoolView = new DataView(uuidPool.buffer, uuidPool.byteOffset, UUID_POOL_BYTES)
@@ -767,10 +770,10 @@ export const uuid = () => {
 // Pre-cached generators, exported directly (see index.js).
 
 // Slug-friendly ID (lowercase + numbers only), default size 12.
-export const slugId = customAlphabet(alphabets.lowercase + alphabets.numbers, 12)
+export const slugId = /* @__PURE__ */ (() => customAlphabet(alphabets.lowercase + alphabets.numbers, 12))()
 
 // Short ID without similar-looking characters, default size 8.
-export const shortId = customAlphabet(alphabets.nolookalikes, 8)
+export const shortId = /* @__PURE__ */ (() => customAlphabet(alphabets.nolookalikes, 8))()
 
 // Crockford char code (either case) -> digit value, -1 if invalid (no toUpperCase/indexOf scan).
 const CROCKFORD_DIGITS = /* @__PURE__ */ (() => {
@@ -987,8 +990,8 @@ export const monotonicFactory = () => {
       head25 = ID_DECODER.decode(out)
     } else if (isUlidTime(seedTime)) {
       // Manual loop instead of Array.from(arr, fn) so we don't rely on V8 hoisting.
+      const bytes = randomView(16) // may throw: draw before any state changes
       lastTime = seedTime
-      const bytes = randomView(16)
       lastRand = new Array(16)
       let ms = seedTime
       for (let i = 9; i >= 0; i--) { out[i] = CROCKFORD_CODES[ms % 32]; ms = Math.floor(ms / 32) }
@@ -1021,6 +1024,11 @@ const snowflakeDecimal = (t, low) => {
   return head > 0 ? head + String(tail + 1e6).slice(1) : String(tail)
 }
 
+// Bounds of the wait for the next ms once a sequence is used up: a clock further behind
+// than this was set back, one that does not move within the spins is frozen.
+const SNOWFLAKE_MAX_WAIT_MS = 2
+const SNOWFLAKE_MAX_SPINS = 1_000_000
+
 // Factory: each instance owns its sequence/timestamp state (coordination-free per node).
 // Layout: 41-bit timestamp | 10-bit nodeId | 12-bit sequence.
 export const snowflakeFactory = (options = {}) => {
@@ -1043,7 +1051,11 @@ export const snowflakeFactory = (options = {}) => {
       // Same ms (or clock moved back): bump sequence; roll to next ms on overflow
       sequence = (sequence + 1) & 0xfff
       if (sequence === 0) {
-        do { ts = Date.now() } while (ts <= lastTs)
+        // Sequence used up: wait for the next ms. A clock that went back or stands still
+        // would block the process, so then step to a synthetic next ms.
+        let spins = 0
+        while (ts <= lastTs && lastTs - ts <= SNOWFLAKE_MAX_WAIT_MS && spins++ < SNOWFLAKE_MAX_SPINS) ts = Date.now()
+        if (ts <= lastTs) ts = lastTs + 1
       } else {
         ts = lastTs
       }
@@ -1279,8 +1291,9 @@ export const sqidsFactory = (options = {}) => {
   const encode = numbers => {
     if (!numbers || numbers.length === 0) return ''
     for (const n of numbers) {
-      if (!Number.isInteger(n) || n < 0) {
-        throw new Error('Sqids encode supports non-negative integers only')
+      // Same limit as the Sqids reference: larger numbers would not decode back.
+      if (!Number.isSafeInteger(n) || n < 0) {
+        throw new Error('Sqids encode supports integers from 0 to 9007199254740991 only')
       }
     }
     return encodeNumbers(numbers)
@@ -1416,8 +1429,7 @@ export const defineToken = (prefix, opts = {}) => {
 
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 const BASE58_CHARS = /* @__PURE__ */ Array.from(BASE58_ALPHABET)
-const BASE58_LAST_CC = BASE58_ALPHABET.charCodeAt(BASE58_ALPHABET.length - 1)
-const SUCC_TABLE_SIZE = BASE58_LAST_CC + 1
+const SUCC_TABLE_SIZE = 123 // char code of 'z', the last Base58 char, + 1
 
 const SUCCESSOR_CC = /* @__PURE__ */ (() => {
   const t = new Uint8Array(SUCC_TABLE_SIZE)
@@ -1441,8 +1453,8 @@ const BASE58_INV = /* @__PURE__ */ (() => {
   return t
 })()
 
-const FIRST_CHAR = BASE58_ALPHABET[0]
-const FIRST_CHAR_CODE = BASE58_ALPHABET.charCodeAt(0)
+const FIRST_CHAR = '1' // first Base58 char
+const FIRST_CHAR_CODE = 49
 
 const ORDERED_TS_LEN = 8
 const ORDERED_CTR_LEN = 5
@@ -1560,6 +1572,8 @@ const incrementCounterHead = () => {
 // Core hot path on the wall clock; shared state keeps orderedId() monotonic after many() (see index.js)
 const nextOrderedIdWithMs = ms => {
   if (ms > timestampCacheMs) {
+    // May throw, so refill before any state changes (seedCounter() then never has to).
+    if (orderedRndPosition + ORDERED_CTR_LEN > orderedRndCount) refillRandom()
     const delta = ms - timestampCacheMs
     if (delta <= 58) {
       timestampCacheMs = ms
@@ -1583,10 +1597,10 @@ const nextOrderedIdWithMs = ms => {
 }
 
 // Sortable, strictly-monotonic 21-char Base58 ID (8 ts + 5 counter + 8 random).
-export const orderedId = () => nextOrderedIdWithMs(Date.now())
+const nextOrderedId = () => nextOrderedIdWithMs(Date.now())
 
-orderedId.asciiBytes = () => {
-  const s = orderedId()
+const orderedIdAsciiBytes = () => {
+  const s = nextOrderedId()
   const out = new Uint8Array(ORDERED_TOTAL_LEN)
   for (let i = 0; i < ORDERED_TOTAL_LEN; i++) out[i] = s.charCodeAt(i)
   return out
@@ -1604,7 +1618,7 @@ const decodeBase58Range = (id, start, len) => {
   return acc
 }
 
-orderedId.parse = id => {
+const parseOrderedId = id => {
   if (typeof id !== 'string' || id.length !== ORDERED_TOTAL_LEN) {
     throw new Error('Invalid orderedId: must be 21-char Base58 string')
   }
@@ -1627,7 +1641,7 @@ const ORDERED_MANY_MAX = 1_000_000
  * @param {number} count  Number of IDs. count <= 0 returns []; count > 1,000,000 throws.
  * @returns {string[]}
  */
-orderedId.many = count => {
+const manyOrderedIds = count => {
   count |= 0
   if (count <= 0) return []
   if (count > ORDERED_MANY_MAX) {
@@ -1657,6 +1671,14 @@ orderedId.many = count => {
   }
   return out
 }
+
+// Assembled in one pure call: assigning properties to the export would count as a side
+// effect and keep all of this in every bundle.
+export const orderedId = /* @__PURE__ */ Object.assign(nextOrderedId, {
+  asciiBytes: orderedIdAsciiBytes,
+  parse: parseOrderedId,
+  many: manyOrderedIds,
+})
 
 // === Format validators ===
 

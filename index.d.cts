@@ -269,6 +269,8 @@ declare namespace nopeid {
    * Create a Snowflake ID generator (distributed 64-bit id, returned as a string).
    * Layout: 41-bit timestamp | 10-bit nodeId | 12-bit sequence.
    * Each factory owns its own sequence/timestamp state (coordination-free per node).
+   * If the clock is set back it keeps counting from its last timestamp, so ids stay
+   * unique and increasing and the call never blocks.
    * @returns A function that returns the next snowflake id as a string; it throws
    *   'Snowflake clock is before the epoch' rather than emit a negative id
    * @throws Error if nodeId is not an integer in [0, 1023], or epoch is not a
@@ -317,7 +319,7 @@ declare namespace nopeid {
 
   /** Sqids encoder/decoder pair */
   export interface Sqids {
-    /** Encode an array of non-negative integers into a short reversible string */
+    /** Encode integers from 0 to Number.MAX_SAFE_INTEGER into a short reversible string; throws on anything else */
     encode(numbers: number[]): string
     /** Decode a string back into the original array of integers */
     decode(id: string): number[]

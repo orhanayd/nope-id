@@ -97,8 +97,8 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # No CI-skip directive in the message: a push made with GITHUB_TOKEN starts no workflow
-          # anyway, and a squash merge copies every commit message into the commit on main, where
-          # the directive would keep publish.yml from running.
+          # No CI-skip directive in the message: a squash merge copies every commit message into the
+          # commit on main, where the directive would keep publish.yml from running. The push cannot
+          # loop: GitHub holds runs started by GITHUB_TOKEN until someone approves them (leave them).
           git commit -m "chore(bench): refresh README perf numbers (en, tr, ru)"
           git push origin "HEAD:$HEAD_REF"

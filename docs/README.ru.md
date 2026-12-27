@@ -10,7 +10,7 @@
 - **Быстрее** - в 1.4–3 раз быстрее nanoid (CSPRNG, полный URL-безопасный алфавит); выигрывает все 5 основных бенчмарков ([см. бенчмарки](#производительность))
 <!-- bench:headline:end -->
 - **Усиленная безопасность** - Валидаторы с уменьшенной утечкой по времени, устранение modulo bias, защита от prototype pollution ([безопасность](#безопасность))
-- **Хорошо протестирован** - 433 тестов, включая тесты безопасности и энтропии ([тестирование](#тестирование))
+- **Хорошо протестирован** - 441 тестов, включая тесты безопасности и энтропии ([тестирование](#тестирование))
 - **Криптографически безопасный** - Использует CSPRNG платформы (`crypto.randomFillSync()` в Node.js, `crypto.getRandomValues()` в браузерах)
 - **Без зависимостей** - Никаких внешних зависимостей
 - **URL-безопасный** - Использует символы `A-Za-z0-9_-`
@@ -1026,7 +1026,7 @@ nope-id спроектирован с приоритетом безопасно�
 
 ## Тестирование
 
-nope-id имеет покрытие из **433 тестов** по 11 наборам, включая security-специфичные тесты.
+nope-id имеет покрытие из **441 тестов** по 11 наборам, включая security-специфичные тесты.
 
 ### Запуск тестов
 
@@ -1062,14 +1062,14 @@ npm run test:all         # npm test + все три дополнительные
 | **Features** | 82 | prefixedId, sortableId, uuid, slugId, shortId, distributedId |
 | **Utils** | 56 | isValid, collisionProbability, тесты безопасности |
 | **Non-Secure** | 33 | Версия на Math.random() |
-| **ID Types** | 45 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
-| **Encoding** | 38 | sqids, defineId, isValidUUID, isValidULID |
+| **ID Types** | 46 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
+| **Encoding** | 39 | sqids, defineId, isValidUUID, isValidULID |
 | **Secure Token** | 26 | secureToken, apiKey, defineToken |
 | **Ordered ID** | 16 | orderedId, orderedId.many, parse, asciiBytes |
-| **Parity** | 20 | поверхность ESM/CJS/browser + байт-идентичные сообщения об ошибках |
+| **Parity** | 26 | поверхность ESM/CJS/browser + байт-идентичные сообщения об ошибках |
 | **Alphabet Tiers** | 27 | тиры пополнения customAlphabet, чанкование customRandom |
 | **Pack Manifest** | 2 | точный список файлов npm-тарбола (посторонние файлы не пройдут) |
-| **Всего** | **433** | Все проходят |
+| **Всего** | **441** | Все проходят |
 
 ### Тесты безопасности
 
