@@ -105,6 +105,14 @@ describe('sqidsFactory()', () => {
     assert.deepEqual(blocked.decode(id), [5, 6, 7])
   })
 
+  test('numbers above MAX_SAFE_INTEGER throw (they would not decode back)', () => {
+    const max = Number.MAX_SAFE_INTEGER
+    assert.deepEqual(sqids.decode(sqids.encode([max, 0, max])), [max, 0, max])
+    for (const n of [max + 1, 2 ** 64, 1e300, Infinity]) {
+      assert.throws(() => sqids.encode([1, n]), /integers from 0 to 9007199254740991/)
+    }
+  })
+
   test('throws on negative or non-integer input', () => {
     assert.throws(() => sqids.encode([-1]))
     assert.throws(() => sqids.encode([1.5]))

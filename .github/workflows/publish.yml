@@ -1,0 +1,104 @@
+name: nope-id npm publish
+
+# Runs when code lands on main (via a PR merge). The version is bumped inside the PR,
+# so main's package.json is the source of truth. See docs/VERSIONING.md.
+on:
+  push:
+    branches: [main]
+  # Manual start from the Actions tab, for a push that started no run. Only main is published.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Releases run one at a time (two quick merges must not race on the same version).
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  # The exact commit that is about to be published must pass the full gate. This is a separate
+  # job because the repo has no lockfile: freshly resolved devDependencies never run in the job
+  # that holds the npm publish permission.
+  test:
+    name: Test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 26
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run all test gates (suites, randomness, types, browser)
+        run: npm run test:all
+
+  publish:
+    name: Publish to npm
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the git tag + GitHub Release
+      pull-requests: read # read the merged PR's release notes
+      id-token: write # npm trusted publishing (OIDC) + provenance
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 26
+          registry-url: 'https://registry.npmjs.org'
+      # Trusted publishing (OIDC) needs npm >= 11.5.1; pinned to the major so a new npm major
+      # cannot change the release step unnoticed.
+      - name: Ensure npm supports trusted publishing
+        run: npm install -g npm@11
+      - name: Publish and release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Idempotent: publish and release are guarded independently, so a re-run after a
+        # partial failure (published, but the release step failed) still creates the missing
+        # tag + GitHub Release.
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+
+          # Publish to npm only if this version is not on npm yet.
+          if npm view "nope-id@$VERSION" version >/dev/null 2>&1; then
+            echo "nope-id@$VERSION is already published on npm, skipping publish."
+          else
+            echo "Publishing nope-id@$VERSION ..."
+            npm publish --provenance --access public
+          fi
+
+          # Create the tag + release only if it does not exist yet.
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists, skipping release."
+            exit 0
+          fi
+
+          # Release notes, first match wins: the merged PR's "## Release Notes" section,
+          # this version's CHANGELOG.txt section, notes generated from PR titles.
+          NOTES="$RUNNER_TEMP/notes.md"
+          PR_BODY=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].body // ""' 2>/dev/null || echo "")
+          printf '%s\n' "$PR_BODY" | tr -d '\r' \
+            | awk '/^##[[:space:]]+Release Notes[[:space:]]*$/{f=1;next} /^##[[:space:]]/{f=0} f' > "$NOTES"
+          if ! grep -q '[^[:space:]]' "$NOTES"; then
+            awk -v v="$VERSION" '/^v?[0-9]+\.[0-9]+\.[0-9]+([[:space:]]|$)/{f=($1==v || $1=="v" v)} f' CHANGELOG.txt > "$NOTES"
+          fi
+          NOTES_ARGS=(--generate-notes)
+          if grep -q '[^[:space:]]' "$NOTES"; then
+            NOTES_ARGS=(--notes-file "$NOTES")
+          fi
+
+          # Tag the released commit and create the GitHub Release.
+          gh release create "v$VERSION" \
+            --title "v$VERSION" \
+            --target "$GITHUB_SHA" \
+            "${NOTES_ARGS[@]}"

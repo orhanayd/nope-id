@@ -40,7 +40,14 @@ const URL_ALPHABET_CODES = /* @__PURE__ */ Uint8Array.from(urlAlphabet, c => c.c
 
 // Cached decoder: one string per pool refill; pools are ASCII, so UTF-8 decoding is
 // exact and much faster than 'latin1' (windows-1252); see non-secure/index.js.
-const POOL_DECODER = /* @__PURE__ */ new TextDecoder()
+// Engines without TextDecoder (older React Native) fall back to fromCharCode.
+const POOL_DECODER = /* @__PURE__ */ (() => typeof TextDecoder === 'function' ? new TextDecoder() : {
+  decode: bytes => {
+    let s = ''
+    for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192))
+    return s
+  },
+})()
 
 // Pool size shared by nopeid() and the ASCII customAlphabet() tier.
 const POOL_CHARS = 16384
@@ -59,6 +66,11 @@ const customAlphabet = (alphabet, defaultSize = 21) => {
   }
   const seen = new Set()
   for (let i = 0; i < alphabet.length; i++) {
+    // Ids are built per UTF-16 unit: half of an emoji is not a character.
+    const code = alphabet.charCodeAt(i)
+    if (code >= 0xd800 && code <= 0xdfff) {
+      throw new Error('Alphabet must not contain surrogate pairs (such as emoji)')
+    }
     if (seen.has(alphabet[i])) {
       throw new Error('Alphabet must contain unique characters')
     }
@@ -217,10 +229,9 @@ const sortableId = (size = 22) => {
   size |= 0
   if (size <= 0) return ''
   let now = Date.now()
-  // Clock rewind clamp; see index.js for the rationale.
-  if (now < lastTime) now = lastTime
-
-  if (now === lastTime) {
+  let newMs = !(now <= lastTime) // true for the NaN start value too
+  // Same ms or a clock that went back: keep the last timestamp, advance the counter (see index.js).
+  if (!newMs) {
     if (lastRandom[RANDOM_LENGTH - 1] < 31) {
       // Common case: only the last counter digit advances.
       sortTailChar = CROCKFORD_ALPHABET[++lastRandom[RANDOM_LENGTH - 1]]
@@ -228,12 +239,12 @@ const sortableId = (size = 22) => {
       // Carry propagated into the first 11 digits: rebuild their cached string.
       rebuildSortRnd()
     } else {
-      while (Date.now() === now) {
-        // Busy wait
-      }
-      return sortableId(size)
+      // Counter used up: go on in a synthetic next ms. No waiting, so a frozen clock cannot block.
+      now = lastTime + 1
+      newMs = true
     }
-  } else {
+  }
+  if (newMs) {
     lastTime = now
     lastRandom = Array.from({ length: RANDOM_LENGTH }, () => (Math.random() * 32) | 0)
     rebuildSortRnd()
@@ -266,9 +277,9 @@ const prefixedId = (prefix, size = 21, separator = '_') => {
     throw new Error('Prefix must be a string')
   }
   if (prefix !== lastPrefix || separator !== lastSeparator) {
+    lastHead = `${prefix}${separator}` // first: it throws for a separator without toString
     lastPrefix = prefix
     lastSeparator = separator
-    lastHead = `${prefix}${separator}`
   }
   return lastHead + nopeid(size)
 }
@@ -278,11 +289,12 @@ const GENERATE_MANY_MAX = 1_000_000
 
 // Batch path slices the shared pool directly (same IDs as a nopeid() loop, cheaper).
 const generateMany = (count, size = 21) => {
-  count |= 0
-  if (count <= 0) return []
+  // Range first: `| 0` wraps 3e9 to a negative and -3e9 to a huge positive count.
+  if (!(count > 0)) return []
   if (count > GENERATE_MANY_MAX) {
     throw new Error(`generateMany count exceeds maximum (${GENERATE_MANY_MAX})`)
   }
+  count |= 0
   size |= 0
   const ids = new Array(count)
   if (size <= 0 || size > POOL_CHARS) {
@@ -306,7 +318,7 @@ const generateMany = (count, size = 21) => {
 }
 
 // Bounded cache (32) of membership tables for custom isValid alphabets; null = non-Latin-1.
-const VALID_TABLE_CACHE = new Map()
+const VALID_TABLE_CACHE = /* @__PURE__ */ new Map()
 const validTableFor = alphabet => {
   let table = VALID_TABLE_CACHE.get(alphabet)
   if (table === undefined) {
@@ -329,9 +341,7 @@ const isValid = (id, alphabet = urlAlphabet) => {
   const table = alphabet === urlAlphabet ? URL_VALID_TABLE : validTableFor(alphabet)
   if (table === null) {
     const charSet = new Set(alphabet)
-    for (let i = 0; i < id.length; i++) {
-      if (!charSet.has(id[i])) return false
-    }
+    for (const ch of id) if (!charSet.has(ch)) return false
     return true
   }
   for (let i = 0; i < id.length; i++) {
@@ -343,10 +353,10 @@ const isValid = (id, alphabet = urlAlphabet) => {
 // Pre-cached generators, exported directly (the closure carries the default size)
 
 // Slug-friendly ID (lowercase + numbers only), default size 12.
-const slugId = customAlphabet(alphabets.lowercase + alphabets.numbers, 12)
+const slugId = /* @__PURE__ */ (() => customAlphabet(alphabets.lowercase + alphabets.numbers, 12))()
 
 // Short ID without similar-looking characters, default size 8.
-const shortId = customAlphabet(alphabets.nolookalikes, 8)
+const shortId = /* @__PURE__ */ (() => customAlphabet(alphabets.nolookalikes, 8))()
 
 // Crockford char code (either case) -> digit value, -1 if invalid (see index.js).
 const CROCKFORD_DIGITS = /* @__PURE__ */ (() => {

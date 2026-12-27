@@ -16,7 +16,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: bench-${{ github.event.pull_request.number || github.ref }}
@@ -30,13 +30,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout target ref
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          # pull_request: check out the PR branch so we can push the refreshed README back.
+          # pull_request: the head commit of the PR; the commit job pushes the READMEs on top of it.
           # workflow_dispatch: check out the user-supplied ref (defaults to the branch the dispatch ran from).
-          ref: ${{ github.event.pull_request.head.ref || inputs.ref || github.ref_name }}
+          ref: ${{ github.event.pull_request.head.sha || inputs.ref || github.ref_name }}
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Install Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
@@ -72,7 +72,7 @@ jobs:
         run: node benchmarks/benchmark.js --json > bench.json
 
       - name: Upload bench.json artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bench-results
           path: bench.json
@@ -80,10 +80,42 @@ jobs:
       - name: Refresh README perf tables (en + tr + ru)
         run: node scripts/update-readme.js bench.json
 
-      - name: Commit refreshed READMEs
-        # Only push the refresh back when running on a PR. Manual workflow_dispatch runs
-        # leave the artifact (bench.json) for the operator to inspect without mutating refs.
+      - name: Upload refreshed READMEs
         if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: refreshed-readmes
+          path: |
+            README.md
+            docs/README.md
+            docs/README.tr.md
+            docs/README.ru.md
+
+  # A separate job, because only this one may write to the repository: the benchmark job runs
+  # freshly resolved devDependencies (there is no lockfile). Manual workflow_dispatch runs skip it
+  # and leave the artifacts for the operator to inspect.
+  commit:
+    if: github.event_name == 'pull_request'
+    needs: benchmark
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # The measured commit: if the branch has moved on, the push below fails instead of
+          # overwriting newer README edits.
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Download refreshed READMEs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: refreshed-readmes
+
+      - name: Commit refreshed READMEs
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           # Stage only README files that actually exist (translations may be added incrementally).
           for f in README.md docs/README.md docs/README.tr.md docs/README.ru.md; do
@@ -95,10 +127,8 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The commit message intentionally contains the ci-skip marker so the auto-commit
-          # does not re-trigger this workflow. (Built as a concatenation so this YAML file
-          # itself does not contain a literal "[skip" + " ci]" string that scanners might
-          # flag in unrelated tooling.)
-          MARKER="[skip"" ci]"
-          git commit -m "chore(bench): refresh README perf numbers (en, tr, ru) $MARKER"
-          git push origin HEAD:${{ github.head_ref }}
+          # No CI-skip directive in the message: a squash merge copies every commit message into the
+          # commit on main, where the directive would keep publish.yml from running. The push cannot
+          # loop: GitHub holds runs started by GITHUB_TOKEN until someone approves them (leave them).
+          git commit -m "chore(bench): refresh README perf numbers (en, tr, ru)"
+          git push origin "HEAD:$HEAD_REF"

@@ -25,46 +25,47 @@ declare namespace nopeid {
    */
   export const alphabets: {
     /** 0-9, A-Z, a-z (62 characters) */
-    alphanumeric: string
+    readonly alphanumeric: string
     /** a-z (26 characters) */
-    lowercase: string
+    readonly lowercase: string
     /** A-Z (26 characters) */
-    uppercase: string
+    readonly uppercase: string
     /** 0-9 (10 characters) */
-    numbers: string
+    readonly numbers: string
     /** 0-9, a-f (16 characters) */
-    hexLower: string
+    readonly hexLower: string
     /** 0-9, A-F (16 characters) */
-    hexUpper: string
+    readonly hexUpper: string
     /** Similar looking characters removed (48 characters) */
-    nolookalikes: string
+    readonly nolookalikes: string
     /** Even safer version with more removals (36 characters) */
-    nolookalikesSafe: string
+    readonly nolookalikesSafe: string
     /** 0-1 (2 characters) */
-    binary: string
+    readonly binary: string
     /** 0-7 (8 characters) */
-    octal: string
+    readonly octal: string
     /** RFC 4648 Base32 (32 characters) */
-    base32: string
+    readonly base32: string
     /** Lowercase Base32 (32 characters) */
-    base32Lower: string
+    readonly base32Lower: string
     /** Bitcoin Base58 (58 characters) */
-    base58: string
+    readonly base58: string
     /** Filename safe characters (64 characters) */
-    filename: string
+    readonly filename: string
   }
 
   /**
    * Generate cryptographically secure random bytes
    * @param bytes - Number of bytes to generate
-   * @returns Uint8Array or Buffer with random bytes
+   * @returns A fresh Uint8Array (a Buffer in Node.js). Use the array itself, not its `.buffer`:
+   *   like most small Node.js Buffers it can be a view into a larger shared ArrayBuffer
    */
   export function random(bytes: number): Uint8Array
 
   /**
    * Create a custom ID generator with specific alphabet
    * @param alphabet - Custom alphabet: 1-256 unique Latin-1 characters (U+0000-U+00FF).
-   *   The non-secure build (`nope-id/non-secure`) also accepts characters beyond Latin-1.
+   *   The non-secure build (`nope-id/non-secure`) also accepts characters beyond Latin-1, except surrogate pairs (such as emoji).
    * @param defaultSize - Default ID size (default: 21)
    * @returns Function that generates IDs
    * @throws Error if alphabet is not a string, is empty, is longer than 256 characters,
@@ -169,7 +170,7 @@ declare namespace nopeid {
   ): CollisionInfo
 
   /**
-   * Async version of nopeid for large batch operations
+   * nopeid() wrapped in a promise, for APIs that expect one (the id itself is made synchronously)
    * @param size - ID length (default: 21)
    * @returns Promise resolving to ID string
    */
@@ -269,10 +270,12 @@ declare namespace nopeid {
    * Create a Snowflake ID generator (distributed 64-bit id, returned as a string).
    * Layout: 41-bit timestamp | 10-bit nodeId | 12-bit sequence.
    * Each factory owns its own sequence/timestamp state (coordination-free per node).
+   * If the clock is set back it keeps counting from its last timestamp, so ids stay
+   * unique and increasing and the call never blocks.
    * @returns A function that returns the next snowflake id as a string; it throws
    *   'Snowflake clock is before the epoch' rather than emit a negative id
    * @throws Error if nodeId is not an integer in [0, 1023], or epoch is not a
-   *   non-negative safe integer (number, bigint or numeric string)
+   *   non-negative safe integer
    */
   export function snowflakeFactory(options?: SnowflakeOptions): () => string
 
@@ -285,7 +288,7 @@ declare namespace nopeid {
   /**
    * Decode a snowflake id into its components.
    * @param id - Snowflake id: digit string (recommended: 64-bit ids exceed
-   *   Number.MAX_SAFE_INTEGER), bigint, or safe non-negative integer
+   *   Number.MAX_SAFE_INTEGER), bigint, or safe non-negative integer, within 64 bits
    * @param epoch - Epoch used at generation (default: Twitter epoch)
    * @throws Error ('Invalid Snowflake ID' / 'Invalid snowflake epoch') on malformed input
    */
@@ -311,13 +314,13 @@ declare namespace nopeid {
     alphabet?: string
     /** Minimum output length: integer 0-255 (default 0) */
     minLength?: number
-    /** Words to avoid in generated ids (default: none) */
+    /** Words to avoid in generated ids (default: none); words under 3 characters are ignored, like in the reference */
     blocklist?: string[]
   }
 
   /** Sqids encoder/decoder pair */
   export interface Sqids {
-    /** Encode an array of non-negative integers into a short reversible string */
+    /** Encode integers from 0 to Number.MAX_SAFE_INTEGER into a short reversible string; throws on anything else */
     encode(numbers: number[]): string
     /** Decode a string back into the original array of integers */
     decode(id: string): number[]

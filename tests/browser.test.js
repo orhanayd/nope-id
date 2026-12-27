@@ -6,6 +6,7 @@
 // Run with: npm run test:browser
 
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { describe, test, assert, runTests } from './test-utils.js'
 import {
   nopeid,
@@ -182,6 +183,41 @@ describe('Browser bundle: features', () => {
   test('isValid accepts a generated id', () => {
     assert.ok(isValid(nopeid()))
   })
+})
+
+describe('Browser bundle: random source that fails on the first calls', () => {
+  test('throws while it fails and recovers cleanly (late getRandomValues polyfill)', () => {
+    const script = fileURLToPath(new URL('./random-failure.js', import.meta.url))
+    const problems = JSON.parse(execFileSync(process.execPath, [script, 'index.browser.js'], { encoding: 'utf8' }))
+    assert.deepEqual(problems, [])
+  })
+})
+
+describe('Browser bundle: engines with a limited TextDecoder (React Native)', () => {
+  // Expo replaces the global with a UTF-8-only class; older Hermes engines have none.
+  const script = mode => `
+    const Real = globalThis.TextDecoder
+    if ('${mode}' === 'none') delete globalThis.TextDecoder
+    else globalThis.TextDecoder = class {
+      constructor(label = 'utf-8') {
+        if (label !== 'utf-8') throw new RangeError('Unknown encoding: ' + label)
+        this.real = new Real()
+      }
+      decode(bytes) { return this.real.decode(bytes) }
+    }
+    const alphabets = ['0123456789', 'abcdefgh', 'éèêë', 'ab\\u0080\\u0099ÿ']
+    const secure = await import('./index.browser.js')
+    const plain = await import('./non-secure/index.js')
+    const ok = [secure, plain].every(m => m.isValid(m.nopeid(3000)) && m.decodeTime(m.sortableId()) <= new Date() &&
+      alphabets.every(a => [5, 70000].every(size => { const id = m.customAlphabet(a)(size); return id.length === size && m.isValid(id, a) })))
+    console.log(ok && secure.isValidUUID(secure.uuid(), 4) && secure.isValidUUID(secure.uuidv7(), 7) && secure.isValidULID(secure.ulid()))`
+  for (const mode of ['utf-8 only', 'none']) {
+    test(`TextDecoder: ${mode}`, () => {
+      const out = execFileSync(process.execPath, ['--input-type=module', '-e', script(mode)],
+        { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+      assert.equal(out.trim(), 'true')
+    })
+  }
 })
 
 describe('Browser bundle: alphabets', () => {

@@ -396,7 +396,7 @@ describe('Modulo Bias Prevention (customAlphabet)', () => {
   })
 
   test('uniform distribution for 3-char alphabet', () => {
-    // 3 is worst case for bias (256 % 3 = 1)
+    // Lengths where a plain modulo shows a large bias are covered in properties.test.js
     const gen = customAlphabet('ABC', 1)
     const counts = { A: 0, B: 0, C: 0 }
     const iterations = 9000
