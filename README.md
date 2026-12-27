@@ -1,5 +1,12 @@
 # nope-id
 
+[![npm version](https://img.shields.io/npm/v/nope-id)](https://www.npmjs.com/package/nope-id)
+[![CI](https://img.shields.io/github/actions/workflow/status/orhanayd/nope-id/publish.yml?branch=main&label=CI)](https://github.com/orhanayd/nope-id/actions/workflows/publish.yml)
+[![Tests](https://img.shields.io/badge/tests-497%20passed-brightgreen)](docs/README.md#testing)
+[![Downloads](https://img.shields.io/npm/dm/nope-id)](https://www.npmjs.com/package/nope-id)
+[![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 > 🌐 **Full documentation:** [English](docs/README.md) · [Türkçe](docs/README.tr.md) · [Русский](docs/README.ru.md)
 
 A tiny, secure, URL-friendly unique string ID generator for JavaScript.
