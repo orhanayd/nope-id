@@ -84,6 +84,8 @@ jobs:
         # Only push the refresh back when running on a PR. Manual workflow_dispatch runs
         # leave the artifact (bench.json) for the operator to inspect without mutating refs.
         if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           # Stage only README files that actually exist (translations may be added incrementally).
           for f in README.md docs/README.md docs/README.tr.md docs/README.ru.md; do
@@ -95,10 +97,8 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # The commit message intentionally contains the ci-skip marker so the auto-commit
-          # does not re-trigger this workflow. (Built as a concatenation so this YAML file
-          # itself does not contain a literal "[skip" + " ci]" string that scanners might
-          # flag in unrelated tooling.)
-          MARKER="[skip"" ci]"
-          git commit -m "chore(bench): refresh README perf numbers (en, tr, ru) $MARKER"
-          git push origin HEAD:${{ github.head_ref }}
+          # No CI-skip directive in the message: a push made with GITHUB_TOKEN starts no workflow
+          # anyway, and a squash merge copies every commit message into the commit on main, where
+          # the directive would keep publish.yml from running.
+          git commit -m "chore(bench): refresh README perf numbers (en, tr, ru)"
+          git push origin "HEAD:$HEAD_REF"
