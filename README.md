@@ -138,11 +138,11 @@ _Last refreshed: 2026-12-27, Node v26.x, ubuntu-latest (GitHub Actions)._
 <!-- bench:comparison-table:start -->
 | Test | nanoid 6.0.2 | nope-id | Winner |
 |------|--------|---------|--------|
-| Basic (21 chars) | ~32.7M ops/sec | **~71.1M ops/sec** | **nope-id ~2.2x** |
-| Small (10 chars) | ~42.7M ops/sec | **~64.9M ops/sec** | **nope-id ~1.5x** |
-| Large (64 chars) | ~13.9M ops/sec | **~45M ops/sec** | **nope-id ~3.2x** |
-| Custom Alphabet | ~39.1M ops/sec | **~73.6M ops/sec** | **nope-id ~1.9x** |
-| Batch (100 IDs) | ~288K ops/sec | **~757K ops/sec** | **nope-id ~2.6x** |
+| Basic (21 chars) | ~26.8M ops/sec | **~58.4M ops/sec** | **nope-id ~2.2x** |
+| Small (10 chars) | ~35.2M ops/sec | **~53.4M ops/sec** | **nope-id ~1.5x** |
+| Large (64 chars) | ~11.7M ops/sec | **~37.5M ops/sec** | **nope-id ~3.2x** |
+| Custom Alphabet | ~32.9M ops/sec | **~61.4M ops/sec** | **nope-id ~1.9x** |
+| Batch (100 IDs) | ~242K ops/sec | **~651K ops/sec** | **nope-id ~2.7x** |
 <!-- bench:comparison-table:end -->
 
 - [Full benchmark tables and methodology](docs/README.md#performance)
