@@ -6,10 +6,6 @@ import { resetResults } from './test-utils.js'
 console.log('🧪 nope-id Test Suite')
 console.log('='.repeat(50))
 
-// Track overall results
-let totalPassed = 0
-let totalFailed = 0
-
 const runSuite = async (name, importPath) => {
   console.log(`\n\n${'━'.repeat(50)}`)
   console.log(`📁 ${name}`)
@@ -19,11 +15,11 @@ const runSuite = async (name, importPath) => {
 
   try {
     const module = await import(importPath)
-    const results = module.default()
-    // Results are printed by runTests, but we need to track totals
+    await module.default() // prints the results and exits non-zero if a test failed
   } catch (error) {
-    console.error(`\n❌ Error running ${name}:`, error.message)
-    totalFailed++
+    // A suite that cannot load has tested nothing: that must fail the run too.
+    console.error(`\n❌ Error running ${name}:`, error)
+    process.exit(1)
   }
 }
 
@@ -41,6 +37,7 @@ const main = async () => {
   await runSuite('Ordered ID Tests', './ordered-id.test.js')
   await runSuite('Parity Tests', './parity.test.js')
   await runSuite('Custom Alphabet Tier Tests', './custom-alphabet-tiers.test.js')
+  await runSuite('Property Tests', './properties.test.js')
   await runSuite('Pack Manifest Tests', './pack.test.js')
 
   const duration = ((performance.now() - startTime) / 1000).toFixed(2)

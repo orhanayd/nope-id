@@ -40,7 +40,14 @@ const URL_ALPHABET_CODES = /* @__PURE__ */ Uint8Array.from(urlAlphabet, c => c.c
 
 // Cached decoder: one string per pool refill; pools are ASCII, so UTF-8 decoding is
 // exact and much faster than 'latin1' (windows-1252); see non-secure/index.js.
-const POOL_DECODER = /* @__PURE__ */ new TextDecoder()
+// Engines without TextDecoder (older React Native) fall back to fromCharCode.
+const POOL_DECODER = /* @__PURE__ */ (() => typeof TextDecoder === 'function' ? new TextDecoder() : {
+  decode: bytes => {
+    let s = ''
+    for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192))
+    return s
+  },
+})()
 
 // Pool size shared by nopeid() and the ASCII customAlphabet() tier.
 const POOL_CHARS = 16384
@@ -222,10 +229,9 @@ const sortableId = (size = 22) => {
   size |= 0
   if (size <= 0) return ''
   let now = Date.now()
-  // Clock rewind clamp; see index.js for the rationale.
-  if (now < lastTime) now = lastTime
-
-  if (now === lastTime) {
+  let newMs = !(now <= lastTime) // true for the NaN start value too
+  // Same ms or a clock that went back: keep the last timestamp, advance the counter (see index.js).
+  if (!newMs) {
     if (lastRandom[RANDOM_LENGTH - 1] < 31) {
       // Common case: only the last counter digit advances.
       sortTailChar = CROCKFORD_ALPHABET[++lastRandom[RANDOM_LENGTH - 1]]
@@ -233,12 +239,12 @@ const sortableId = (size = 22) => {
       // Carry propagated into the first 11 digits: rebuild their cached string.
       rebuildSortRnd()
     } else {
-      while (Date.now() === now) {
-        // Busy wait
-      }
-      return sortableId(size)
+      // Counter used up: go on in a synthetic next ms. No waiting, so a frozen clock cannot block.
+      now = lastTime + 1
+      newMs = true
     }
-  } else {
+  }
+  if (newMs) {
     lastTime = now
     lastRandom = Array.from({ length: RANDOM_LENGTH }, () => (Math.random() * 32) | 0)
     rebuildSortRnd()
@@ -271,9 +277,9 @@ const prefixedId = (prefix, size = 21, separator = '_') => {
     throw new Error('Prefix must be a string')
   }
   if (prefix !== lastPrefix || separator !== lastSeparator) {
+    lastHead = `${prefix}${separator}` // first: it throws for a separator without toString
     lastPrefix = prefix
     lastSeparator = separator
-    lastHead = `${prefix}${separator}`
   }
   return lastHead + nopeid(size)
 }
@@ -283,11 +289,12 @@ const GENERATE_MANY_MAX = 1_000_000
 
 // Batch path slices the shared pool directly (same IDs as a nopeid() loop, cheaper).
 const generateMany = (count, size = 21) => {
-  count |= 0
-  if (count <= 0) return []
+  // Range first: `| 0` wraps 3e9 to a negative and -3e9 to a huge positive count.
+  if (!(count > 0)) return []
   if (count > GENERATE_MANY_MAX) {
     throw new Error(`generateMany count exceeds maximum (${GENERATE_MANY_MAX})`)
   }
+  count |= 0
   size |= 0
   const ids = new Array(count)
   if (size <= 0 || size > POOL_CHARS) {
@@ -334,9 +341,7 @@ const isValid = (id, alphabet = urlAlphabet) => {
   const table = alphabet === urlAlphabet ? URL_VALID_TABLE : validTableFor(alphabet)
   if (table === null) {
     const charSet = new Set(alphabet)
-    for (let i = 0; i < id.length; i++) {
-      if (!charSet.has(id[i])) return false
-    }
+    for (const ch of id) if (!charSet.has(ch)) return false
     return true
   }
   for (let i = 0; i < id.length; i++) {

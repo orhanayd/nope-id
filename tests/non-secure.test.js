@@ -165,6 +165,12 @@ describe('non-secure generateMany()', () => {
     assert.equal(generateMany(100).length, 100)
   })
 
+  test('counts beyond 32 bits exceed the maximum too', () => {
+    for (const count of [1000001, 2 ** 31, 3e9, 2 ** 32 + 5, Infinity]) {
+      assert.throws(() => generateMany(count), /exceeds maximum/)
+    }
+  })
+
   test('all IDs have correct size', () => {
     const ids = generateMany(10, 8)
     ids.forEach(id => assert.equal(id.length, 8))

@@ -156,6 +156,13 @@ const CPOOL_TARGET = 32768
 const ERR_GET_RANDOM_SHORT = 'getRandom must return at least the requested number of bytes'
 const ERR_GET_RANDOM_STUCK = 'getRandom returned no bytes usable for this alphabet'
 
+// One validated getRandom() result: no usable length throws, other array-likes become bytes (see index.js).
+const randomBytesFrom = (getRandom, count) => {
+  const bytes = getRandom(count)
+  if (!bytes || !(bytes.length >= count)) throw new Error(ERR_GET_RANDOM_SHORT)
+  return bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes)
+}
+
 // Cutoff byte rejection: bytes below cutoff map uniformly via byteCodes[b] = codes[b % len] (see index.js).
 const byteCodesFor = (codes, cutoff) => {
   const byteCodes = new Uint8Array(256)
@@ -174,10 +181,7 @@ const customRandom = (alphabet, defaultSize, getRandom) => {
   // Power-of-2 length: branch-free translate, no rejection, requests <= CPOOL_TARGET (see index.js).
   if (mask === len - 1) {
     const take = (out, start, count) => {
-      const bytes = getRandom(count)
-      if (!bytes || bytes.length < count) {
-        throw new Error(ERR_GET_RANDOM_SHORT)
-      }
+      const bytes = randomBytesFrom(getRandom, count)
       for (let i = 0; i < count; i++) out[start + i] = codes[bytes[i] & mask]
     }
     return (size = defaultSize) => {
@@ -210,10 +214,7 @@ const customRandom = (alphabet, defaultSize, getRandom) => {
   // One mapped pass into out[n..limit); a pass accepting nothing means a broken
   // getRandom (would loop forever); see index.js.
   const fillPass = (out, n, limit) => {
-    const bytes = getRandom(passLen)
-    if (!bytes || bytes.length < passLen) {
-      throw new Error(ERR_GET_RANDOM_SHORT)
-    }
+    const bytes = randomBytesFrom(getRandom, passLen)
     const start = n
     for (let i = 0; i < passLen && n < limit; i++) {
       const b = bytes[i]
@@ -476,8 +477,6 @@ const incrementRandom = () => {
 
 // Max wait iterations prevents DoS from a frozen system clock.
 // @deprecated Prefer orderedId(); sizes < 22 truncate and weaken uniqueness.
-const MAX_CLOCK_WAIT_ITERATIONS = 10000
-
 // Cached pieces: ts prefix per ms, counter head on carry; same-ms call bumps one char code.
 let sortTsPrefix = ''   // 10 Crockford chars for lastTime
 let sortRndPrefix = ''  // 11 Crockford chars: lastRandom[0..10]
@@ -493,10 +492,9 @@ const sortableId = (size = 22) => {
   size |= 0 // same coercion as nopeid(); see index.js
   if (size <= 0) return ''
   let now = Date.now()
-  // Clock rewind clamp; see index.js for the rationale.
-  if (now < lastTime) now = lastTime
-
-  if (now === lastTime) {
+  let newMs = !(now <= lastTime) // true for the NaN start value too
+  // Same ms or a clock that went back: keep the last timestamp, advance the counter (see index.js).
+  if (!newMs) {
     if (lastRandom[RANDOM_LENGTH - 1] < 31) {
       // Common case: only the last counter digit advances.
       sortTailCode = CROCKFORD_CODES[++lastRandom[RANDOM_LENGTH - 1]]
@@ -504,18 +502,12 @@ const sortableId = (size = 22) => {
       // Carry propagated into the first 11 digits: rebuild their cached string.
       rebuildSortRnd()
     } else {
-      // Random overflow - wait for next millisecond with DoS protection
-      let iterations = 0
-      while (Date.now() === now && iterations++ < MAX_CLOCK_WAIT_ITERATIONS) {
-        // Busy wait with iteration limit
-      }
-      if (iterations >= MAX_CLOCK_WAIT_ITERATIONS) {
-        // Clock appears frozen - generate with fresh random anyway (NaN forces the new-ms path)
-        lastTime = NaN
-      }
-      return sortableId(size)
+      // Counter used up: go on in a synthetic next ms. No waiting, so a frozen clock cannot block.
+      now = lastTime + 1
+      newMs = true
     }
-  } else {
+  }
+  if (newMs) {
     // Manual loop instead of Array.from(arr, fn) so we don't rely on V8 hoisting.
     const bytes = randomView(RANDOM_LENGTH) // may throw: draw before any state changes
     lastTime = now
@@ -548,9 +540,9 @@ const prefixedId = (prefix, size = 21, separator = '_') => {
     throw new Error('Prefix must be a string')
   }
   if (prefix !== lastPrefix || separator !== lastSeparator) {
+    lastHead = `${prefix}${separator}` // first: it throws for a separator without toString
     lastPrefix = prefix
     lastSeparator = separator
-    lastHead = `${prefix}${separator}`
   }
   return lastHead + nopeid(size)
 }
@@ -559,11 +551,12 @@ const GENERATE_MANY_MAX = 1_000_000
 
 // Batch path slices the shared id pool directly with hoisted locals (see index.js)
 const generateMany = (count, size = 21) => {
-  count |= 0
-  if (count <= 0) return []
+  // Range first: `| 0` wraps 3e9 to a negative and -3e9 to a huge positive count.
+  if (!(count > 0)) return []
   if (count > GENERATE_MANY_MAX) {
     throw new Error(`generateMany count exceeds maximum (${GENERATE_MANY_MAX})`)
   }
+  count |= 0
   size |= 0
   const ids = new Array(count)
   if (size <= 0 || size > MAX_POOL_SIZE) {
@@ -613,9 +606,7 @@ const isValid = (id, alphabet = urlAlphabet) => {
     // Rare: the alphabet itself contains non-Latin-1 chars, which the table can't represent.
     const charSet = new Set(alphabet)
     let valid = 1
-    for (let i = 0; i < id.length; i++) {
-      valid &= charSet.has(id[i]) ? 1 : 0
-    }
+    for (const ch of id) valid &= charSet.has(ch) ? 1 : 0
     return valid === 1
   }
   const n = id.length
@@ -822,7 +813,7 @@ const fillV7Pool = () => {
 }
 
 // UUID v7 (RFC 9562): cached per-ms prefix + ONE 21-char pooled substring.
-let v7LastMs = -1
+let v7LastMs = NaN // equals no clock value
 let v7Prefix = ''
 const uuidv7 = () => {
   const ms = Date.now()
@@ -904,6 +895,7 @@ const monotonicFactory = () => {
   let tailCode = 0
   return (seedTime = Date.now()) => {
     if (seedTime <= lastTime) {
+      if (seedTime !== lastTime && !isUlidTime(seedTime)) throw new Error(ULID_TIME_ERROR)
       if (lastRand[15] < 31) {
         // Common case: only the last counter digit advances, so head25 stays valid.
         tailCode = CROCKFORD_CODES[++lastRand[15]]
@@ -945,7 +937,16 @@ const monotonicFactory = () => {
 
 // === Snowflake (distributed 64-bit ID, returned as a string) ===
 
-const DEFAULT_SNOWFLAKE_EPOCH = 1288834974657n // Twitter epoch (2010-11-04)
+const DEFAULT_SNOWFLAKE_EPOCH = 1288834974657 // Twitter epoch (2010-11-04)
+
+// Epoch option in ms: a non-negative safe integer keeps snowflakeDecimal exact (see index.js).
+const snowflakeEpoch = epoch => {
+  if (epoch == null) return DEFAULT_SNOWFLAKE_EPOCH
+  let ms
+  try { ms = Number(BigInt(epoch)) } catch { throw new Error('Invalid snowflake epoch') }
+  if (!Number.isSafeInteger(ms) || ms < 0) throw new Error('Invalid snowflake epoch')
+  return ms
+}
 
 // Decimal of t * 2^22 + low in exact doubles (no BigInt): t splits at 10^6 so every
 // partial product stays below 2^53 (exact for 0 <= t < ~2.1e15 ms; see index.js).
@@ -971,12 +972,7 @@ const snowflakeFactory = (options = {}) => {
     throw new Error('snowflakeFactory nodeId must be an integer between 0 and 1023')
   }
   const nodeBits = rawNodeId * 4096 // nodeId << 12
-  let epoch = DEFAULT_SNOWFLAKE_EPOCH
-  if (options.epoch != null) {
-    try { epoch = BigInt(options.epoch) } catch { throw new Error('Invalid snowflake epoch') }
-  }
-  const epochMs = Number(epoch) // non-negative safe integer keeps snowflakeDecimal exact (see index.js)
-  if (!Number.isSafeInteger(epochMs) || epochMs < 0) throw new Error('Invalid snowflake epoch')
+  const epochMs = snowflakeEpoch(options.epoch)
   let lastTs = -1
   let sequence = 0
   return () => {
@@ -1020,17 +1016,17 @@ const SNOWFLAKE_ID_RE = /^\d{1,20}$/
 
 // Decode a snowflake (digit string, bigint, or safe non-negative integer)
 // into { timestamp, nodeId, sequence }
-const decodeSnowflake = (id, epoch = DEFAULT_SNOWFLAKE_EPOCH) => {
+const decodeSnowflake = (id, epoch) => {
   const t = typeof id
   if (!(t === 'bigint' || (t === 'string' && SNOWFLAKE_ID_RE.test(id)) ||
         (t === 'number' && Number.isSafeInteger(id) && id >= 0))) {
     throw new Error('Invalid Snowflake ID')
   }
-  let ep
-  try { ep = BigInt(epoch) } catch { throw new Error('Invalid snowflake epoch') }
+  const epochMs = snowflakeEpoch(epoch)
   const n = BigInt(id)
+  if (n < 0n || n > 0xffffffffffffffffn) throw new Error('Invalid Snowflake ID') // not a 64-bit id
   return {
-    timestamp: new Date(Number((n >> 22n) + ep)),
+    timestamp: new Date(Number(n >> 22n) + epochMs),
     nodeId: Number((n >> 12n) & 0x3ffn),
     sequence: Number(n & 0xfffn),
   }
@@ -1040,7 +1036,7 @@ const decodeSnowflake = (id, epoch = DEFAULT_SNOWFLAKE_EPOCH) => {
 
 // ObjectId: 22-hex head cached (new second / low-byte rollover); call appends one hex pair.
 let oidCounter = 0     // 3-byte incrementing counter (lazy random start)
-let oidLastSec = -1    // second the cached prefix was built for
+let oidLastSec = NaN   // second the cached prefix was built for
 let oidPrefix = null   // 18 hex chars: 8 timestamp + 10 machine (null = lazy init pending)
 let oidMachineHex = ''
 let oidHead = ''       // 22 hex chars: prefix + counter's high 4 hex digits
@@ -1103,7 +1099,8 @@ const sqidsFactory = (options = {}) => {
   // `!= null` (not ||): explicit invalid options must fail validation; see index.js.
   const baseAlphabet = options.alphabet != null ? options.alphabet : DEFAULT_SQIDS_ALPHABET
   const minLength = options.minLength != null ? options.minLength : 0
-  const blocklist = (options.blocklist || []).map(w => w.toLowerCase())
+  // Like the reference: any iterable, words under 3 characters are ignored.
+  const blocklist = Array.from(options.blocklist || [], w => w.toLowerCase()).filter(w => w.length >= 3)
 
   if (typeof baseAlphabet !== 'string') throw new Error('Sqids alphabet must be a string')
   if (baseAlphabet.length < 3) throw new Error('Sqids alphabet must be at least 3 characters')
@@ -1569,11 +1566,12 @@ const ORDERED_MANY_MAX = 1_000_000
  * @returns {string[]}
  */
 const manyOrderedIds = count => {
-  count |= 0
-  if (count <= 0) return []
+  // Range first: `| 0` wraps 3e9 to a negative and -3e9 to a huge positive count.
+  if (!(count > 0)) return []
   if (count > ORDERED_MANY_MAX) {
     throw new Error(`orderedId.many count exceeds maximum (${ORDERED_MANY_MAX})`)
   }
+  count |= 0
   const out = new Array(count)
   let i = 0
   while (i < count) {

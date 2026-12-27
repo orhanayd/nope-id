@@ -13,18 +13,38 @@ export const describe = (name, fn) => {
   fn()
 }
 
+// Async tests still running; runTests() waits for them. One that never settles must fail,
+// not keep its silence, hence the time limit.
+const ASYNC_TEST_LIMIT_MS = 10000
+let pending = []
+
+const settlesInTime = promise => {
+  let timer
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`did not finish within ${ASYNC_TEST_LIMIT_MS} ms`)), ASYNC_TEST_LIMIT_MS)
+  })
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
+}
+
 export const test = (name, fn) => {
   const testName = `${currentDescribe} > ${name}`
-  try {
-    fn()
+  const pass = () => {
     results.passed++
     results.tests.push({ name: testName, passed: true })
     console.log(`  ✅ ${name}`)
-  } catch (error) {
+  }
+  const fail = error => {
     results.failed++
     results.tests.push({ name: testName, passed: false, error: error.message })
     console.log(`  ❌ ${name}`)
     console.log(`     Error: ${error.message}`)
+  }
+  try {
+    const result = fn()
+    if (typeof result?.then === 'function') pending.push(settlesInTime(result).then(pass, fail))
+    else pass()
+  } catch (error) {
+    fail(error)
   }
 }
 
@@ -149,7 +169,9 @@ export const assert = {
   },
 }
 
-export const runTests = () => {
+export const runTests = async () => {
+  await Promise.all(pending)
+  pending = []
   console.log('\n' + '='.repeat(50))
   console.log(`\n📊 Test Results: ${results.passed} passed, ${results.failed} failed`)
 

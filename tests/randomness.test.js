@@ -142,7 +142,8 @@ function alphabetCoverageTest(name, generator, iterations) {
 // TEST 6: Modulo Bias Test (3-char alphabet)
 // ============================================
 function moduloBiasTest(name, customAlphabetFn) {
-  // 3-char alphabet is worst case for bias (256 % 3 = 1)
+  // A plain byte % 3 would favor one char by about 1%; tests/properties.test.js covers
+  // alphabet lengths where skipping the rejection would show a large bias.
   const gen = customAlphabetFn('ABC', 1)
   const counts = { A: 0, B: 0, C: 0 }
   const iterations = 30000

@@ -10,7 +10,7 @@ JavaScript için minik, güvenli, URL-dostu benzersiz string ID üreteci.
 - **Daha Hızlı** - nanoid'den 1.5x ila 3.2x daha hızlı (CSPRNG, tam URL-safe alfabe); 5 temel benchmark'ın hepsini kazanıyor ([benchmark'lara bak](#performans))
 <!-- bench:headline:end -->
 - **Güvenlik Sertleştirilmiş** - Azaltılmış zamanlama sızıntı doğrulayıcıları, modulo bias eliminasyonu, prototype pollution koruması ([güvenlik](#güvenlik))
-- **İyi Test Edilmiş** - Güvenlik ve entropi testleri dahil 441 test ([test etme](#test-etme))
+- **İyi Test Edilmiş** - Güvenlik ve entropi testleri dahil 497 test ([test etme](#test-etme))
 - **Kriptografik Olarak Güvenli** - Platformun CSPRNG'sini kullanır (Node.js'te `crypto.randomFillSync()`, tarayıcıda `crypto.getRandomValues()`)
 - **Sıfır Bağımlılık** - Dış bağımlılık yok
 - **URL-safe** - `A-Za-z0-9_-` karakterlerini kullanır
@@ -349,7 +349,7 @@ const code = shortId(6)
 
 #### `nopeidAsync(size = 21)`
 
-Engelleyici olmayan işlemler için async versiyon.
+Promise bekleyen API'ler için promise'e sarılmış `nopeid()`. ID'nin kendisi senkron üretilir.
 
 ```javascript
 // ES Modules
@@ -414,7 +414,7 @@ distributedId(8)  // hata fırlatır: size 16 ile 65536 arasında olmalı
 
 // Bir ID'yi hangi kaynak ürettiğini belirle
 const id = distributedId()
-const nodeFingerprint = id.split('_')[0]
+const nodeFingerprint = id.slice(0, 4) // her zaman 4 karakter, "_" içerebilir
 console.log(`Üreten node: ${nodeFingerprint}`)
 
 // CommonJS
@@ -527,7 +527,7 @@ Bu güvenli-sadece üreteçler ve yardımcılar tree-shakeable named export olar
 
 ### `uuidv7()`
 
-Zaman-sıralı UUID (RFC 9562), veritabanı-indeksi dostu ve oluşturma zamanına göre sıralanabilir. İlk 48 bit Unix-ms timestamp'i kodlar.
+Zaman-sıralı UUID (RFC 9562), veritabanı-indeksi dostu ve oluşturma zamanına göre sıralanabilir. Aynı milisaniyede üretilen ID'lerin sırası rastgeledir; bu önemliyse [`orderedId()`](#orderedid) kullanın. İlk 48 bit Unix-ms timestamp'i kodlar.
 
 ```javascript
 import { uuidv7, isValidUUID } from 'nope-id'
@@ -560,7 +560,7 @@ Twitter-tarzı 64-bit dağıtık ID'ler **string** olarak döndürülür (BigInt
 import { snowflakeFactory, decodeSnowflake, snowflake } from 'nope-id'
 
 const next = snowflakeFactory({ nodeId: 1 })  // opsiyonel: { epoch }
-const id = next()                              // "1838219834728448001"
+const id = next()                              // "1838219834727337984"
 decodeSnowflake(id)  // { timestamp: Date, nodeId: 1, sequence: 0 }
 
 snowflake()  // varsayılan tek-node üreteç (node id fingerprint'ten türetilir)
@@ -884,11 +884,14 @@ const { distributedId, orderedId, getFingerprint } = require('nope-id')
 // ES Modules (React)
 import { nopeid, prefixedId } from 'nope-id'
 
-function TodoList({ items }) {
+function TodoList() {
+  const [items, setItems] = useState([])
+  // ID'yi render sırasında değil, öğeyle birlikte üretin: key hep aynı kalmalı
+  const add = text => setItems(list => [...list, { id: nopeid(), text }])
   return (
     <ul>
       {items.map(item => (
-        <li key={nopeid()}>{item.text}</li>
+        <li key={item.id}>{item.text}</li>
       ))}
     </ul>
   )
@@ -987,7 +990,7 @@ Web Crypto API desteği olan tüm modern tarayıcılarda çalışır.
 </script>
 ```
 
-**Bundler'lar:** Vite, Parcel ve esbuild tarayıcı hedeflerinde bu build'i `browser` export koşuluyla seçer; Rollup için `nodeResolve({ browser: true })` gerekir. Platformdan bağımsız (neutral) modlar bu koşulu vermez ve Node.js build'ine çözümlenir, `node:crypto` da çözülemez. Koşulu kendiniz ekleyin: esbuild'de `--conditions=browser`, Rolldown'da `resolve: { conditionNames: ['browser', 'import', 'default'] }`.
+**Bundler'lar:** Vite, Parcel ve esbuild tarayıcı hedeflerinde bu build'i `browser` export koşuluyla seçer; Rollup için `nodeResolve({ browser: true })` gerekir. Platformdan bağımsız (neutral) modlar bu koşulu vermez ve Node.js build'ine çözümlenir, `node:crypto` da çözülemez. Koşulu kendiniz ekleyin: esbuild'de `--conditions=browser`, Rolldown'da `resolve: { conditionNames: ['browser', 'import', 'default'] }`. Tarayıcı kodunda `import` kullanın: `require('nope-id')` Node.js build'ine çözümlenir.
 
 ---
 
@@ -1008,7 +1011,7 @@ nope-id güvenliği öncelikli olarak tasarlanmıştır. Temel kriptografik rand
 | **Modulo Bias Eliminasyonu** | Tüm alfabe boyutları için (sadece 2'nin kuvvetleri değil) mükemmel uniform dağılımı sağlamak için rejection sampling kullanır |
 | **Prototype Pollution Koruması** | `alphabets` objesi null prototype ile donmuştur, prototype pollution saldırılarına karşı bağışıklıdır |
 | **Integer Overflow Koruması** | `collisionProbability()` astronomik büyüklükteki sayılarla doğru hesaplama için BigInt kullanır |
-| **DoS Önleme** | `sortableId()` donmuş bir sistem saatinde beklemesini sınırlar, `customRandom()` hiç kullanılabilir bayt vermeyen bir `getRandom`'da hata fırlatır; `defineId()`, `distributedId()`, `secureToken()` ve sqids `minLength` boyut sınırı uygular |
+| **DoS Önleme** | `sortableId()`, `orderedId()` ve `snowflake()` donmuş ya da geri alınmış bir sistem saatinde süreci bloklamaz, `customRandom()` hiç kullanılabilir bayt vermeyen bir `getRandom`'da hata fırlatır; `defineId()`, `distributedId()`, `secureToken()` ve sqids `minLength` boyut sınırı uygular |
 | **Buffer Güvenliği** | 64 KiB üzerindeki istekler tek seferlik bir buffer alır, böylece paylaşılan havuz hiç büyümez; Web Crypto çağrıları 65536 baytlık sınırın içinde kalır |
 
 ### En İyi Uygulamalar
@@ -1026,7 +1029,7 @@ nope-id güvenliği öncelikli olarak tasarlanmıştır. Temel kriptografik rand
 
 ## Test Etme
 
-nope-id, güvenlik-spesifik testler dahil **441 test** ile 11 test suite'inde kapsamlı test kapsamına sahiptir.
+nope-id, güvenlik-spesifik testler dahil **497 test** ile 12 test suite'inde kapsamlı test kapsamına sahiptir.
 
 ### Testleri Çalıştırma
 
@@ -1045,6 +1048,7 @@ npm run test:secure-token # secureToken, apiKey, defineToken
 npm run test:ordered-id  # orderedId, orderedId.many, parse, asciiBytes
 npm run test:parity      # ESM/CJS/browser yüzeyi + hata mesajı paritesi
 npm run test:tiers       # customAlphabet refill tier'ları (native / 2'nin kuvveti / rejection)
+npm run test:properties # her build'de dağılım, timestamp, sayaç ve sabit vektörler
 npm run test:pack        # npm tarball manifest guard'ı (paketlenen dosya listesi)
 
 # Ek kontroller (CI'da da çalışır)
@@ -1061,15 +1065,16 @@ npm run test:all         # npm test + üç ek kontrolün hepsi
 | **Core** | 88 | nopeid, customAlphabet, customRandom, random, alphabets |
 | **Features** | 82 | prefixedId, sortableId, uuid, slugId, shortId, distributedId |
 | **Utils** | 56 | isValid, collisionProbability, güvenlik testleri |
-| **Non-Secure** | 33 | Math.random() bazlı versiyon |
+| **Non-Secure** | 34 | Math.random() bazlı versiyon |
 | **ID Types** | 46 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
 | **Encoding** | 39 | sqids, defineId, isValidUUID, isValidULID |
 | **Secure Token** | 26 | secureToken, apiKey, defineToken |
 | **Ordered ID** | 16 | orderedId, orderedId.many, parse, asciiBytes |
+| **Properties** | 55 | her build'de eşit dağılımlı rastgele konumlar, birebir timestamp ve sayaçlar, sabitlenmiş vektörler |
 | **Parity** | 26 | ESM/CJS/browser yüzeyi + bayt-özdeş hata mesajları |
 | **Alphabet Tiers** | 27 | customAlphabet refill tier'ları, customRandom chunk'lama |
 | **Pack Manifest** | 2 | npm tarball dosya listesi (başıboş dosya paketlenemez) |
-| **Toplam** | **441** | Hepsi geçiyor |
+| **Toplam** | **497** | Hepsi geçiyor |
 
 ### Güvenlik Testleri
 
@@ -1175,6 +1180,7 @@ nope-id, çok yaygın belirli bir iş için en hızlı **JavaScript** kütüphan
 Hız mühendislikten gelir, randomness'tan ödün vermekten değil:
 
 - **Cache'lenmiş pool string'i:** Refill'de 49152 ham CSPRNG byte'ı, tek bir native `Buffer.toString('base64url')` çağrısıyla **bir kez** 65536 karakterlik flat bir string'e encode edilir ve `idPoolStr` olarak cache'lenir (base64url'in karakter seti URL-safe alfabenin birebir aynısıdır ve her karakter 6 uniform bit taşır). Her `nopeid()` çağrısı tek bir `idPoolStr.substring(start, end)` döndürür: ≥ 13 boyutlar için V8 SlicedString (O(1), zero-copy), altında küçük inline copy; çağrı başına encode maliyeti ödenmez. Aynı trick `customAlphabet`, `uuid()` ve arkadaşlarına da güç veriyor.
+- **Az sayıda ID saklıyorsanız bellek:** 13 ve daha uzun bir ID, 64 KB'lık havuz string'inin bir dilimidir; saklanan tek bir ID bütün havuzu bellekte tutabilir. ID'lerin çoğu saklanıyorsa bunun önemi yoktur. Çok ID üretip azını uzun süre saklıyorsanız (`Map` içindeki oturum ID'leri gibi) kopyasını saklayın: Node.js'te `Buffer.from(id, 'latin1').toString('latin1')`.
 - **Native encode, JS çeviri döngüsü yok:** Refill'de byte başına hiç JavaScript işi yoktur ve her random byte'ın 8 bit'inin tamamı kullanılır (her 3 byte 4 karakter olur). Browser build'i, destekleyen motorlarda (güncel Chrome/Firefox/Safari) native `Uint8Array.toBase64` kullanır, eski motorlar için 16-bit çeviri tablosu fallback olarak durur. Browser'daki her havuz UTF-8 `TextDecoder` ile decode edilir: bu ASCII karakterler için aynı sonucu verir ve `latin1` etiketinden (aslında windows-1252) çok daha hızlıdır.
 - **Havuzlanmış CSPRNG:** Bir `randomFillSync()` dolumu (browser'da `crypto.getRandomValues()`), varsayılan boyutta ID başına bir syscall yerine binlerce ID'yi kapsar. `uuid()` daha ileri gider: 1820 v4 UUID'i (her slot için version + RFC 4122 variant bit'leri zaten yamanmış halde) tek bir 65520-karakter string'e pre-format eder (V8'in büyük-string allocation uçurumunun altında kalacak şekilde boyutlandırılmıştır), böylece her çağrı sadece bir `substring(start, start+36)`. `uuidv7()` random kısmı için aynısını yapar: hyphen'ları ve `[89ab]` variant'ı önceden gömülmüş 2048 adet 21-karakter pre-format kuyruk havuzu; her çağrı cache'lenmiş ms prefix'i + tek bir `substring`.
 - **Bias yok, tasarım gereği:** `nopeid()`'in base64url karakterleri CSPRNG akışının tam 6-bit gruplarıdır (bijeksiyon, reddedilecek bir şey yok); 2'nin kuvveti olmayan custom alfabeler ise tam rejection sampling'i korur, yani hiçbir path'te modulo bias yoktur.
@@ -1255,7 +1261,7 @@ Bir id üreteci için iki şey önemlidir: **hız** ve **entropi**, her id'nin t
 
 - **`uid/secure`** hızlıdır, ama daha küçük bir alfabe ile ödüllendirir: nope-id'in ~126'sına karşı 21-karakter id başına ~84 bit. Eşit güvenlik için `uid`'i uzatmanız gerekir, o noktada nope-id zaten bit başına önde.
 - **`rndm`** da hızlıdır, ama `Math.random` üzerine kuruludur, dolayısıyla bit'leri öngörülebilir; kendi README'si onu "kriptografik olarak güvenli değil" olarak adlandırır.
-- **`secure-random-string`** nope-id'in entropi'sine eşittir ama kabaca 80x daha yavaştır ve base64 (URL-safe değil) yayar.
+- **`secure-random-string`** nope-id'in entropi'sine eşittir ama kabaca 100x daha yavaştır ve base64 (URL-safe değil) yayar.
 - **cuid2** sertleştirilmiş, sharding-güvenli, hash-bazlı bir model için bilerek hız harcar.
 - **`sparkid`** CSPRNG-tabanlı, zaman-sıralı, monotonik ve kendi alanında oldukça hızlı; 21 karakterin 8'ini Base58 zaman önekine harcıyor ve id başına ~76 bit tahmin edilemez rastgelelik bırakıyor (ULID seviyesi). **Id başına maksimum rastgelelik** istiyorsanız nope-id'in `nopeid()`'i aynı uzunlukta tam 126 biti korur. Özellikle **sortable + monotonik** ID istiyorsanız sparkid sağlam bir seçimdir; nope-id'in [`orderedId()`](#orderedid)'si aynı 21 karakterlik Base58 yapısında ve ID başına bir rastgele karakter daha taşır, `ulid()`/`monotonicFactory()` ise ULID uyumlu 26 karakterlik Crockford çıktı üretir.
 - **nanoid** nope-id'in entropi'sine tam olarak eşittir (aynı 64-karakter alfabe); nope-id sadece varsayılan 21-karakter boyutta <!-- bench:basic-21-ratio:start -->~2.2x<!-- bench:basic-21-ratio:end --> daha hızlıdır.

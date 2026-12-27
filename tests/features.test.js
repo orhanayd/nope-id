@@ -477,9 +477,9 @@ describe('distributedId()', () => {
   test('fingerprint is consistent across calls', () => {
     const id1 = distributedId()
     const id2 = distributedId()
-    const fp1 = id1.split('_')[0]
-    const fp2 = id2.split('_')[0]
-    assert.equal(fp1, fp2)
+    // By position: the fingerprint itself may contain a '_'.
+    assert.equal(id1.slice(0, 5), `${getFingerprint()}_`)
+    assert.equal(id2.slice(0, 5), id1.slice(0, 5))
   })
 })
 

@@ -10,7 +10,7 @@
 - **Быстрее** - в 1.5–3.2 раз быстрее nanoid (CSPRNG, полный URL-безопасный алфавит); выигрывает все 5 основных бенчмарков ([см. бенчмарки](#производительность))
 <!-- bench:headline:end -->
 - **Усиленная безопасность** - Валидаторы с уменьшенной утечкой по времени, устранение modulo bias, защита от prototype pollution ([безопасность](#безопасность))
-- **Хорошо протестирован** - 441 тестов, включая тесты безопасности и энтропии ([тестирование](#тестирование))
+- **Хорошо протестирован** - 497 тестов, включая тесты безопасности и энтропии ([тестирование](#тестирование))
 - **Криптографически безопасный** - Использует CSPRNG платформы (`crypto.randomFillSync()` в Node.js, `crypto.getRandomValues()` в браузерах)
 - **Без зависимостей** - Никаких внешних зависимостей
 - **URL-безопасный** - Использует символы `A-Za-z0-9_-`
@@ -349,7 +349,7 @@ const code = shortId(6)
 
 #### `nopeidAsync(size = 21)`
 
-Асинхронная версия для неблокирующих операций.
+`nopeid()`, обёрнутый в промис, для API, которым он нужен. Сам ID создаётся синхронно.
 
 ```javascript
 // ES Modules
@@ -414,7 +414,7 @@ distributedId(8)  // вызывает ошибку: size должен быть �
 
 // Определить, какой узел сгенерировал ID
 const id = distributedId()
-const nodeFingerprint = id.split('_')[0]
+const nodeFingerprint = id.slice(0, 4) // всегда 4 символа, может содержать "_"
 console.log(`Сгенерировано узлом: ${nodeFingerprint}`)
 
 // CommonJS
@@ -527,7 +527,7 @@ const gen = customAlphabet(alphabets.hexLower, 16)
 
 ### `uuidv7()`
 
-Time-ordered UUID (RFC 9562), дружественный к индексам БД и сортируемый по времени создания. Первые 48 бит кодируют Unix-ms timestamp.
+Time-ordered UUID (RFC 9562), дружественный к индексам БД и сортируемый по времени создания. ID, созданные в одну и ту же миллисекунду, идут в случайном порядке; если это важно, используйте [`orderedId()`](#orderedid). Первые 48 бит кодируют Unix-ms timestamp.
 
 ```javascript
 import { uuidv7, isValidUUID } from 'nope-id'
@@ -560,7 +560,7 @@ next() < next()     // true (та же мс, строго возрастает)
 import { snowflakeFactory, decodeSnowflake, snowflake } from 'nope-id'
 
 const next = snowflakeFactory({ nodeId: 1 })  // опционально: { epoch }
-const id = next()                              // "1838219834728448001"
+const id = next()                              // "1838219834727337984"
 decodeSnowflake(id)  // { timestamp: Date, nodeId: 1, sequence: 0 }
 
 snowflake()  // дефолтный single-node генератор (node id выводится из fingerprint)
@@ -884,11 +884,14 @@ const { distributedId, orderedId, getFingerprint } = require('nope-id')
 // ES Modules (React)
 import { nopeid, prefixedId } from 'nope-id'
 
-function TodoList({ items }) {
+function TodoList() {
+  const [items, setItems] = useState([])
+  // Создавайте ID вместе с элементом, а не при рендере: key должен оставаться прежним
+  const add = text => setItems(list => [...list, { id: nopeid(), text }])
   return (
     <ul>
       {items.map(item => (
-        <li key={nopeid()}>{item.text}</li>
+        <li key={item.id}>{item.text}</li>
       ))}
     </ul>
   )
@@ -987,7 +990,7 @@ app.post('/legacy-api', (req, res) => {
 </script>
 ```
 
-**Бандлеры:** Vite, Parcel и esbuild выбирают эту сборку для браузерных целей через условие экспорта `browser`; для Rollup нужен `nodeResolve({ browser: true })`. Платформенно-нейтральные режимы не задают это условие и берут сборку для Node.js, поэтому `node:crypto` не разрешается. Добавьте условие сами: `--conditions=browser` в esbuild, `resolve: { conditionNames: ['browser', 'import', 'default'] }` в Rolldown.
+**Бандлеры:** Vite, Parcel и esbuild выбирают эту сборку для браузерных целей через условие экспорта `browser`; для Rollup нужен `nodeResolve({ browser: true })`. Платформенно-нейтральные режимы не задают это условие и берут сборку для Node.js, поэтому `node:crypto` не разрешается. Добавьте условие сами: `--conditions=browser` в esbuild, `resolve: { conditionNames: ['browser', 'import', 'default'] }` в Rolldown. В браузерном коде используйте `import`: `require('nope-id')` берёт сборку для Node.js.
 
 ---
 
@@ -1008,7 +1011,7 @@ nope-id спроектирован с приоритетом безопасно�
 | **Устранение modulo bias** | Использует rejection sampling для обеспечения идеально равномерного распределения для алфавитов любых размеров (не только степеней двойки) |
 | **Защита от prototype pollution** | Объект `alphabets` заморожен с null prototype, защищён от атак prototype pollution |
 | **Защита от integer overflow** | `collisionProbability()` использует BigInt для точных вычислений с астрономически большими числами |
-| **Защита от DoS** | `sortableId()` ограничивает ожидание при зависших системных часах, `customRandom()` бросает исключение, если `getRandom` не выдаёт ни одного пригодного байта, а `defineId()`, `distributedId()`, `secureToken()` и `minLength` в sqids ограничивают размеры |
+| **Защита от DoS** | `sortableId()`, `orderedId()` и `snowflake()` не блокируют процесс при зависших или переведённых назад системных часах, `customRandom()` бросает исключение, если `getRandom` не выдаёт ни одного пригодного байта, а `defineId()`, `distributedId()`, `secureToken()` и `minLength` в sqids ограничивают размеры |
 | **Безопасность буферов** | Запросы больше 64 KiB получают одноразовый буфер, поэтому общий пул никогда не растёт; вызовы Web Crypto не выходят за лимит в 65536 байт |
 
 ### Лучшие практики
@@ -1026,7 +1029,7 @@ nope-id спроектирован с приоритетом безопасно�
 
 ## Тестирование
 
-nope-id имеет покрытие из **441 тестов** по 11 наборам, включая security-специфичные тесты.
+nope-id имеет покрытие из **497 тестов** по 12 наборам, включая security-специфичные тесты.
 
 ### Запуск тестов
 
@@ -1045,6 +1048,7 @@ npm run test:secure-token # secureToken, apiKey, defineToken
 npm run test:ordered-id  # orderedId, orderedId.many, parse, asciiBytes
 npm run test:parity      # поверхность ESM/CJS/browser + паритет сообщений об ошибках
 npm run test:tiers       # тиры пополнения customAlphabet (native / степень двойки / rejection)
+npm run test:properties # равномерность, время, счётчики и векторы в каждой сборке
 npm run test:pack        # контроль манифеста npm-тарбола (точный список файлов)
 
 # Дополнительные проверки (запускаются и в CI)
@@ -1061,15 +1065,16 @@ npm run test:all         # npm test + все три дополнительные
 | **Core** | 88 | nopeid, customAlphabet, customRandom, random, alphabets |
 | **Features** | 82 | prefixedId, sortableId, uuid, slugId, shortId, distributedId |
 | **Utils** | 56 | isValid, collisionProbability, тесты безопасности |
-| **Non-Secure** | 33 | Версия на Math.random() |
+| **Non-Secure** | 34 | Версия на Math.random() |
 | **ID Types** | 46 | uuidv7, ulid, monotonicFactory, snowflake, objectId |
 | **Encoding** | 39 | sqids, defineId, isValidUUID, isValidULID |
 | **Secure Token** | 26 | secureToken, apiKey, defineToken |
 | **Ordered ID** | 16 | orderedId, orderedId.many, parse, asciiBytes |
+| **Properties** | 55 | равномерные случайные позиции, точные метки времени и счётчики, закреплённые векторы в каждой сборке |
 | **Parity** | 26 | поверхность ESM/CJS/browser + байт-идентичные сообщения об ошибках |
 | **Alphabet Tiers** | 27 | тиры пополнения customAlphabet, чанкование customRandom |
 | **Pack Manifest** | 2 | точный список файлов npm-тарбола (посторонние файлы не пройдут) |
-| **Всего** | **441** | Все проходят |
+| **Всего** | **497** | Все проходят |
 
 ### Тесты безопасности
 
@@ -1176,6 +1181,7 @@ nope-id - самая быстрая **JavaScript** библиотека для �
 Скорость берётся из инженерии, а не из срезания углов в случайности:
 
 - **Кешированная pool-строка:** при пополнении 49152 сырых байта CSPRNG **один раз** кодируются одним нативным вызовом `Buffer.toString('base64url')` в плоскую строку из 65536 символов, кешируемую как `idPoolStr` (набор символов base64url в точности совпадает с URL-безопасным алфавитом, и каждый символ несёт 6 равномерных бит). Каждый вызов `nopeid()` возвращает один `idPoolStr.substring(start, end)`: V8 SlicedString (O(1), zero-copy) для размеров ≥ 13 и крошечная инлайн-копия ниже, без стоимости кодирования на каждый вызов. Тот же трюк используется в `customAlphabet`, `uuid()` и других.
+- **Память, если вы храните лишь немногие ID:** ID длиной от 13 символов - это срез строки пула размером 64 КБ, поэтому один сохранённый ID может удерживать в памяти весь пул. Если сохраняется большинство ID, это не важно. Если вы генерируете много ID и долго храните немногие (ID сессий в `Map`), сохраняйте копию: `Buffer.from(id, 'latin1').toString('latin1')` в Node.js.
 - **Нативное кодирование, без JS-цикла перевода:** пополнение не делает никакой JavaScript-работы на байт и использует все 8 бит каждого случайного байта (каждые 3 байта дают 4 символа). Браузерная сборка использует нативный `Uint8Array.toBase64`, где он доступен (текущие Chrome/Firefox/Safari), а 16-битная таблица перевода остаётся fallback-ом для старых движков. Каждый пул в браузере декодируется UTF-8 `TextDecoder`: для этих ASCII-символов результат тот же, а метка `latin1` (на деле windows-1252) намного медленнее.
 - **Пулированный CSPRNG:** одно заполнение `randomFillSync()` (в браузере `crypto.getRandomValues()`) покрывает тысячи ID при дефолтном размере вместо одного syscall на ID. `uuid()` идёт дальше: предварительно форматирует 1820 v4 UUID (с уже патченными битами версии + RFC 4122 variant) в одну строку из 65520 символов (размер выбран так, чтобы оставаться ниже порога аллокации больших строк в V8), так что каждый вызов - это просто `substring(start, start+36)`. `uuidv7()` делает то же для случайной части: пул из 2048 предварительно отформатированных 21-символьных хвостов с уже встроенными дефисами и variant `[89ab]`; каждый вызов - это кешированный префикс мс плюс один `substring`.
 - **Без смещения, по построению:** символы base64url в `nopeid()` - это точные 6-битные группы потока CSPRNG (биекция, отклонять нечего), а алфавиты с длиной не-степенью-двойки сохраняют полный rejection sampling, поэтому ни на одном пути нет modulo bias.
@@ -1256,7 +1262,7 @@ nope-id гораздо быстрее для обычного `ulid()`, пото
 
 - **`uid/secure`** быстр, но платит меньшим алфавитом: ~84 бита на 21-символьный id против ~126 у nope-id. Для равной безопасности `uid` пришлось бы удлинить, в этот момент nope-id уже впереди по биту.
 - **`rndm`** тоже быстр, но построен на `Math.random`, поэтому его биты предсказуемы; его собственный README называет его "не криптографически безопасным".
-- **`secure-random-string`** соответствует энтропии nope-id, но примерно в 80 раз медленнее и выдаёт base64 (не URL-безопасный).
+- **`secure-random-string`** соответствует энтропии nope-id, но примерно в 100 раз медленнее и выдаёт base64 (не URL-безопасный).
 - **cuid2** намеренно тратит скорость на усиленную, sharding-безопасную, hash-based модель.
 - **`sparkid`** работает на CSPRNG, сортируется по времени, монотонен и достаточно быстр в своей нише; обменивает 8 из 21 символов на временной префикс Base58, оставляя ~76 бит непредсказуемой случайности на id (на уровне ULID). Если вам нужна **максимальная случайность на id**, `nopeid()` в nope-id сохраняет все 126 бит при той же длине. Если вам конкретно нужны **sortable + monotonic** ID, sparkid хороший выбор; [`orderedId()`](#orderedid) в nope-id имеет ту же 21-символьную форму Base58 с одним дополнительным случайным символом на ID, а `ulid()`/`monotonicFactory()` выдают ULID-совместимый 26-символьный вывод Crockford.
 - **nanoid** точно соответствует энтропии nope-id (тот же 64-символьный алфавит); nope-id просто в <!-- bench:basic-21-ratio:start -->~2.2x<!-- bench:basic-21-ratio:end --> раза быстрее на дефолтном 21-символьном размере.
