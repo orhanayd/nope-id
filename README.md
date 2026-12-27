@@ -132,17 +132,17 @@ The full documentation lives in [`docs/README.md`](docs/README.md) (also availab
 The core head-to-head vs the latest installed nanoid (auto-refreshed by CI on every PR):
 
 <!-- bench:meta:start -->
-_Last refreshed: 2026-10-12, Node v26.x, ubuntu-latest (GitHub Actions)._
+_Last refreshed: 2026-12-27, Node v26.x, ubuntu-latest (GitHub Actions)._
 <!-- bench:meta:end -->
 
 <!-- bench:comparison-table:start -->
 | Test | nanoid 6.0.2 | nope-id | Winner |
 |------|--------|---------|--------|
-| Basic (21 chars) | ~26.3M ops/sec | **~55.9M ops/sec** | **nope-id ~2.1x** |
-| Small (10 chars) | ~35.2M ops/sec | **~49.2M ops/sec** | **nope-id ~1.4x** |
-| Large (64 chars) | ~11.1M ops/sec | **~33.9M ops/sec** | **nope-id ~3.1x** |
-| Custom Alphabet | ~32.6M ops/sec | **~67.4M ops/sec** | **nope-id ~2.1x** |
-| Batch (100 IDs) | ~256K ops/sec | **~756K ops/sec** | **nope-id ~3x** |
+| Basic (21 chars) | ~36.3M ops/sec | **~73.1M ops/sec** | **nope-id ~2x** |
+| Small (10 chars) | ~50M ops/sec | **~71.3M ops/sec** | **nope-id ~1.4x** |
+| Large (64 chars) | ~15.4M ops/sec | **~43.8M ops/sec** | **nope-id ~2.8x** |
+| Custom Alphabet | ~44.4M ops/sec | **~83.8M ops/sec** | **nope-id ~1.9x** |
+| Batch (100 IDs) | ~332K ops/sec | **~837K ops/sec** | **nope-id ~2.5x** |
 <!-- bench:comparison-table:end -->
 
 - [Full benchmark tables and methodology](docs/README.md#performance)
